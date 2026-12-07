@@ -1,0 +1,38 @@
+# Entornos virtuales y Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Secretos y configuracion real
+.env
+*.env
+!.env.example
+!*.env.example
+config/*.env
+!config/*.env.example
+
+# Certificados y llaves privadas
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+*.jks
+certs/
+keys/
+secrets/
+
+# Logs operativos
+logs/*.log
+logs/*.log.*
+*.log

@@ -1,0 +1,178 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(255, 96, 96, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-chat-p1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "options": {
+                "0": { "color": "green", "text": "CLOSED" },
+                "1": { "color": "yellow", "text": "HALF_OPEN" },
+                "2": { "color": "red", "text": "OPEN" }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "red", "value": 2 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "id": 1,
+      "targets": [
+        {
+          "expr": "circuit_breaker_state",
+          "legendFormat": "{{service}} -> {{target}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Estado de Circuit Breakers (0=CLOSED, 1=HALF_OPEN, 2=OPEN)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-chat-p1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "id": 2,
+      "targets": [
+        {
+          "expr": "oracle_pool_busy_connections",
+          "legendFormat": "conexiones ocupadas",
+          "refId": "A"
+        },
+        {
+          "expr": "oracle_pool_open_connections",
+          "legendFormat": "conexiones abiertas",
+          "refId": "B"
+        },
+        {
+          "expr": "oracle_pool_max_connections",
+          "legendFormat": "maximo pool",
+          "refId": "C"
+        }
+      ],
+      "title": "Pool de Conexiones Oracle 19c (DATABASE_SERVICE_P1)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-chat-p1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "id": 3,
+      "targets": [
+        {
+          "expr": "sum by (operation, reason) (rate(encryption_failures_total[5m]))",
+          "legendFormat": "{{operation}} ({{reason}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Fallos de Cifrado / Descifrado (ENCRYPTION_SERVICE_P1)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-chat-p1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "id": 4,
+      "targets": [
+        {
+          "expr": "sum by (reason) (increase(audit_events_rejected_total[5m]))",
+          "legendFormat": "rechazos ({{reason}})",
+          "refId": "A"
+        }
+      ],
+      "title": "Eventos de Auditoria Rechazados (AUDIT_SERVICE_P1)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-chat-p1"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "id": 5,
+      "targets": [
+        {
+          "expr": "sum by (service, target) (rate(http_client_retries_total[5m]))",
+          "legendFormat": "{{service}} -> {{target}}",
+          "refId": "A"
+        }
+      ],
+      "title": "Reintentos entre Microservicios",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["chat-distribuido-p1", "security", "oracle"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "timezone": "utc",
+  "title": "Chat Distribuido P1 - Security & Oracle 19c",
+  "uid": "chat-distribuido-p1-security-oracle",
+  "version": 1
+}

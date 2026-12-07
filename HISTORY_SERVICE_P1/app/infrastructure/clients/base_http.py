@@ -1,0 +1,187 @@
+"""Cliente base HTTPX con TLS/mTLS, X-Service-Token, timeouts y Circuit Breaker."""
+
+from __future__ import annotations
+
+import asyncio
+import ssl
+from typing import Any
+
+import httpx
+
+from app.domain.exceptions import ServiceBaseError, UpstreamServiceUnavailableError
+from app.infrastructure.clients.circuit_breaker import AsyncCircuitBreaker
+from app.utils.correlation import get_correlation_id, get_request_id
+from settings import Settings
+
+
+def build_tls_context(settings: Settings) -> ssl.SSLContext | bool:
+    """Construye contexto TLS/mTLS estricto sin desactivar nunca la verificacion."""
+    if not settings.tls_enabled:
+        return True
+
+    if settings.tls_ca_cert_path is not None:
+        context = ssl.create_default_context(
+            purpose=ssl.Purpose.SERVER_AUTH,
+            cafile=str(settings.tls_ca_cert_path),
+        )
+    else:
+        context = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
+
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.check_hostname = True
+    context.verify_mode = ssl.CERT_REQUIRED
+
+    if settings.tls_client_cert_path is not None and settings.tls_client_key_path is not None:
+        context.load_cert_chain(
+            certfile=str(settings.tls_client_cert_path),
+            keyfile=str(settings.tls_client_key_path),
+        )
+    return context
+
+
+class BaseInternalHttpClient:
+    """Base comun para clientes asincronos hacia servicios internos."""
+
+    def __init__(
+        self,
+        service_name: str,
+        base_url: str,
+        settings: Settings,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        """Configura AsyncClient HTTPX, timeouts y disyuntor."""
+        self._target_service_name = service_name
+        self._source_service_name = settings.service_name
+        self._service_token = settings.service_auth_token.get_secret_value()
+        self._circuit_breaker = AsyncCircuitBreaker(
+            service_name=service_name,
+            failure_threshold=settings.circuit_breaker_failure_threshold,
+            recovery_seconds=settings.circuit_breaker_recovery_seconds,
+            half_open_max_calls=settings.circuit_breaker_half_open_max_calls,
+        )
+
+        timeout = httpx.Timeout(
+            connect=settings.http_connect_timeout_seconds,
+            read=settings.http_read_timeout_seconds,
+            write=settings.http_write_timeout_seconds,
+            pool=settings.http_pool_timeout_seconds,
+        )
+
+        client_kwargs: dict[str, Any] = {
+            "base_url": base_url.rstrip("/"),
+            "timeout": timeout,
+            "verify": build_tls_context(settings),
+        }
+        if transport is not None:
+            client_kwargs["transport"] = transport
+
+        self._client = httpx.AsyncClient(**client_kwargs)
+
+    async def close(self) -> None:
+        """Cierra el pool de conexiones HTTPX."""
+        await self._client.aclose()
+
+    def _build_headers(self, correlation_id: str | None) -> dict[str, str]:
+        """Construye cabeceras internas de autenticacion y correlacion."""
+        return {
+            "X-Service-Token": self._service_token,
+            "X-Source-Service": self._source_service_name,
+            "X-Correlation-ID": correlation_id or get_correlation_id(),
+            "X-Request-ID": get_request_id(),
+            "Accept": "application/json",
+        }
+
+    async def request_json(
+        self,
+        method: str,
+        path: str,
+        *,
+        json_body: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+        correlation_id: str | None = None,
+        max_retries: int = 1,
+    ) -> tuple[int, dict[str, Any]]:
+        """Ejecuta una llamada HTTPX protegida por disyuntor y reintento acotado."""
+        attempts = max(1, max_retries + 1)
+        last_error: Exception | None = None
+
+        for attempt in range(attempts):
+            await self._circuit_breaker.before_call()
+            try:
+                response = await self._client.request(
+                    method=method,
+                    url=path,
+                    json=json_body,
+                    params=params,
+                    headers=self._build_headers(correlation_id),
+                )
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_error = exc
+                await self._circuit_breaker.record_failure()
+                if attempt + 1 < attempts:
+                    await asyncio.sleep(0.1 * (2**attempt))
+                    continue
+                raise UpstreamServiceUnavailableError(
+                    service_name=self._target_service_name,
+                    message=f"Error de comunicacion con {self._target_service_name}.",
+                    code="UPSTREAM_CONNECTION_ERROR",
+                    status_code=503,
+                ) from exc
+
+            if response.status_code >= 500:
+                await self._circuit_breaker.record_failure()
+                if attempt + 1 < attempts and response.status_code in (502, 503, 504):
+                    await asyncio.sleep(0.1 * (2**attempt))
+                    continue
+                raise UpstreamServiceUnavailableError(
+                    service_name=self._target_service_name,
+                    message=f"{self._target_service_name} respondio con error interno.",
+                    code="UPSTREAM_HTTP_ERROR",
+                    status_code=502,
+                )
+
+            await self._circuit_breaker.record_success()
+            data = self._safe_parse_json(response)
+            if response.status_code >= 400 and response.status_code != 404:
+                self._raise_mapped_client_error(response.status_code, data)
+            return response.status_code, data
+
+        raise UpstreamServiceUnavailableError(
+            service_name=self._target_service_name,
+            message=f"No fue posible contactar {self._target_service_name}.",
+        ) from last_error
+
+    @staticmethod
+    def _safe_parse_json(response: httpx.Response) -> dict[str, Any]:
+        """Parsea JSON de respuesta de forma segura."""
+        if not response.content:
+            return {}
+        try:
+            parsed = response.json()
+            return parsed if isinstance(parsed, dict) else {"items": parsed}
+        except ValueError:
+            return {}
+
+    def _raise_mapped_client_error(self, status_code: int, payload: dict[str, Any]) -> None:
+        """Propaga errores normalizados desde servicios dependientes."""
+        err = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+        code = str(err.get("code", "UPSTREAM_CLIENT_ERROR"))
+        message = str(err.get("message", f"Error {status_code} en {self._target_service_name}."))
+        details = err.get("details") if isinstance(err.get("details"), list) else []
+        raise ServiceBaseError(
+            code=code,
+            message=message,
+            status_code=status_code,
+            details=details,
+        )
+
+    async def check_ready(self, correlation_id: str | None = None) -> bool:
+        """Verifica el estado /health/ready de la dependencia interna."""
+        try:
+            response = await self._client.get(
+                "/health/ready",
+                headers=self._build_headers(correlation_id),
+            )
+            return response.status_code == 200
+        except httpx.HTTPError:
+            return False

@@ -1,0 +1,17 @@
+title = "Configuracion Gitleaks - chat_distribuido_p1"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Permitir plantillas .env.example, claves de prueba efimeras generadas en runtime de tests y placeholders de documentacion"
+paths = [
+  '''\.env\.example$''',
+  '''config/service\.env\.example$''',
+  '''docs/.*\.md$''',
+  '''database/sql/013_seed_development\.sql$''',
+]
+regexes = [
+  '''CHANGE_ME_[A-Z0-9_]+''',
+  '''REPLACE_WITH_[A-Z0-9_]+''',
+]

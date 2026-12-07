@@ -1,0 +1,33 @@
+[Unit]
+Description=Chat Distribuido P1 - History Service (Paginated Conversations & Retention)
+Documentation=file:///opt/chat-distribuido/HISTORY_SERVICE_P1/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=chat-svc
+Group=chat-svc
+WorkingDirectory=/opt/chat-distribuido/HISTORY_SERVICE_P1
+EnvironmentFile=/etc/chat-distribuido/history.env
+ExecStart=/opt/chat-distribuido/HISTORY_SERVICE_P1/.venv/bin/python run.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log/chat-distribuido/history /opt/chat-distribuido/HISTORY_SERVICE_P1/logs
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=history-service-p1
+LimitNOFILE=65536
+MemoryMax=1G
+CPUQuota=150%
+
+[Install]
+WantedBy=multi-user.target

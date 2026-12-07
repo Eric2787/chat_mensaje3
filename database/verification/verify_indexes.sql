@@ -1,0 +1,9 @@
+-- verify_indexes.sql
+-- Verifica la creacion y estado VALID de los indices de rendimiento
+
+SELECT INDEX_NAME, TABLE_NAME, UNIQUENESS, STATUS
+FROM USER_INDEXES
+WHERE INDEX_NAME LIKE 'IDX\_%' ESCAPE '\'
+   OR INDEX_NAME LIKE 'PK\_%' ESCAPE '\'
+   OR INDEX_NAME LIKE 'UQ\_%' ESCAPE '\'
+ORDER BY TABLE_NAME, INDEX_NAME;

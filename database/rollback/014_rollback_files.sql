@@ -1,0 +1,8 @@
+-- 014_rollback_files.sql
+-- Revierte la tabla CHAT_FILES y el registro de migracion 14
+
+DROP TABLE CHAT_FILES CASCADE CONSTRAINTS PURGE;
+
+DELETE FROM SCHEMA_VERSIONS WHERE VERSION_ID = 14;
+
+COMMIT;

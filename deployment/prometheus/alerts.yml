@@ -1,0 +1,90 @@
+groups:
+  - name: chat_distribuido_availability
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Servicio caido: {{ $labels.job }} ({{ $labels.instance }})"
+          description: "El objetivo {{ $labels.instance }} del trabajo {{ $labels.job }} no responde a Prometheus desde hace mas de 1 minuto."
+
+      - alert: HighHttpErrorRate
+        expr: |
+          (
+            sum by (service) (rate(http_requests_total{status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum by (service) (rate(http_requests_total[5m])), 0.001)
+          ) > 0.05
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Tasa elevada de errores HTTP 5xx en {{ $labels.service }}"
+          description: "La tasa de errores 5xx supera el 5% durante los ultimos 3 minutos (valor actual: {{ $value | humanizePercentage }})."
+
+      - alert: HighRequestLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(http_request_duration_seconds_bucket[5m]))
+          ) > 1.0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latencia p95 alta en {{ $labels.service }}"
+          description: "El percentil 95 de latencia HTTP supera 1.0 segundo durante 3 minutos (valor: {{ $value }}s)."
+
+  - name: chat_distribuido_resilience_and_security
+    rules:
+      - alert: CircuitBreakerOpen
+        expr: circuit_breaker_state == 2
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Circuit breaker abierto en {{ $labels.service }} hacia {{ $labels.target }}"
+          description: "El circuit breaker de {{ $labels.service }} hacia {{ $labels.target }} permanece en estado OPEN (2)."
+
+      - alert: OraclePoolExhausted
+        expr: |
+          (
+            oracle_pool_busy_connections
+            /
+            clamp_min(oracle_pool_max_connections, 1)
+          ) >= 0.90
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pool de conexiones Oracle 19c casi agotado"
+          description: "DATABASE_SERVICE_P1 utiliza >= 90% del pool de conexiones a Oracle 19c durante 2 minutos."
+
+      - alert: EncryptionFailureSpike
+        expr: rate(encryption_failures_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pico de fallos criptograficos en ENCRYPTION_SERVICE_P1"
+          description: "Se detectan mas de 0.1 fallos de cifrado/descifrado por segundo en los ultimos 5 minutos."
+
+      - alert: AuditEventsRejected
+        expr: increase(audit_events_rejected_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Eventos de auditoria rechazados en AUDIT_SERVICE_P1"
+          description: "Se han rechazado {{ $value }} eventos de auditoria en los ultimos 5 minutos; revisar cadena hash e integridad."
+
+      - alert: FailedLoginSpike
+        expr: rate(auth_login_attempts_total{result="failure"}[5m]) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pico de inicios de sesion fallidos en AUTHENTICATION_SERVICE_P1"
+          description: "Tasa de logins fallidos superior a 0.5 req/s durante 2 minutos; posible ataque de fuerza bruta."

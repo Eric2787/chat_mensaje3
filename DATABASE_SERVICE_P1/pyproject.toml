@@ -1,0 +1,28 @@
+[project]
+name = "database-service-p1"
+version = "1.0.0"
+description = "Microservicio de acceso a datos de dominio sobre Oracle Database 19c para chat_distribuido_p1"
+readme = "README.md"
+requires-python = ">=3.14,<3.16"
+license = { text = "MIT" }
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+exclude = [".venv", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "S", "UP", "N", "SIM"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+skips = ["B101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-ra --strict-markers"

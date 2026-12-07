@@ -1,0 +1,23 @@
+[project]
+name = "gateway-service-p1"
+version = "1.0.0"
+description = "API Gateway y punto de entrada externo unico para chat_distribuido_p1"
+readme = "README.md"
+requires-python = ">=3.14,<3.16"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+exclude = [".venv", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "S", "UP", "N", "SIM"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-ra --strict-markers"

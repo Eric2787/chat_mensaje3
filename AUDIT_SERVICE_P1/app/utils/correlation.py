@@ -1,0 +1,42 @@
+"""Manejo de correlation_id, request_id y actor_id en contexto asincrono."""
+
+from __future__ import annotations
+
+import uuid
+from contextvars import ContextVar
+
+_CORRELATION_ID: ContextVar[str] = ContextVar("correlation_id", default="")
+_REQUEST_ID: ContextVar[str] = ContextVar("request_id", default="")
+_ACTOR_ID: ContextVar[str] = ContextVar("actor_id", default="anonymous")
+
+
+def set_request_context(
+    correlation_id: str | None = None,
+    request_id: str | None = None,
+    actor_id: str | None = None,
+) -> tuple[str, str, str]:
+    """Inicializa identificadores de trazabilidad de la peticion."""
+    corr = (correlation_id or "").strip() or str(uuid.uuid4())
+    req = (request_id or "").strip() or str(uuid.uuid4())
+    actor = (actor_id or "").strip() or "anonymous"
+    _CORRELATION_ID.set(corr)
+    _REQUEST_ID.set(req)
+    _ACTOR_ID.set(actor)
+    return corr, req, actor
+
+
+def get_correlation_id() -> str:
+    """Retorna correlation_id actual."""
+    val = _CORRELATION_ID.get()
+    return val if val else str(uuid.uuid4())
+
+
+def get_request_id() -> str:
+    """Retorna request_id actual."""
+    val = _REQUEST_ID.get()
+    return val if val else str(uuid.uuid4())
+
+
+def set_actor_id(actor_id: str) -> None:
+    """Actualiza actor_id en el contexto actual."""
+    _ACTOR_ID.set(actor_id.strip() or "anonymous")
