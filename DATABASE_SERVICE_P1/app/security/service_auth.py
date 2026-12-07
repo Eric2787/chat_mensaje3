@@ -353,9 +353,21 @@ async def require_service_auth(
     request: Request,
     x_service_token: str | None = Header(default=None, alias="X-Service-Token"),
 ) -> ServiceIdentity:
-    """Dependencia FastAPI que exige y valida X-Service-Token."""
+    """Dependencia FastAPI que resuelve identidad interna (o S2S opcional sin token)."""
     verifier: ServiceAuthVerifier = request.app.state.service_auth_verifier
     identity = verifier.verify(x_service_token)
+    caller_hint = (
+        request.headers.get("X-Source-Service")
+        or request.headers.get("X-Actor-ID")
+        or identity.issuer
+    ).strip() or identity.issuer
+    if not verifier._required:
+        identity = ServiceIdentity(
+            issuer=caller_hint,
+            audience=identity.audience,
+            subject=request.headers.get("X-Actor-ID") or caller_hint,
+            jti="tokenless",
+        )
     set_actor_id(identity.issuer)
     request.state.actor_id = identity.issuer
     return identity

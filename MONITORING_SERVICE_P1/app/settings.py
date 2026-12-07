@@ -14,15 +14,14 @@ class Settings(BaseSettings):
     """Parametros del servicio de monitoreo cargados desde entorno."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_file=None,
         case_sensitive=True,
         extra="ignore",
     )
 
     SERVICE_NAME: str = "MONITORING_SERVICE_P1"
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
-    HOST: str = "127.0.0.1"
+    HOST: str = "0.0.0.0"
     PORT: int = Field(default=9090, ge=1, le=65535)
 
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
@@ -35,10 +34,25 @@ class Settings(BaseSettings):
     TLS_KEY_FILE: Path | None = None
     TLS_CA_FILE: Path | None = None
 
-    CORS_ALLOWED_ORIGINS: list[str] = Field(default_factory=lambda: ["https://localhost:9443"])
+    CORS_ALLOWED_ORIGINS: list[str] = Field(
+        default_factory=lambda: ["http://vm-monitoring-p1:9090", "http://localhost:9090"]
+    )
 
-    SERVICE_TOKEN_SHARED_SECRET: SecretStr
-    SERVICE_TARGETS: dict[str, AnyHttpUrl] = Field(min_length=1)
+    SERVICE_TOKEN_SHARED_SECRET: SecretStr = Field(default=SecretStr(""))
+    SERVICE_TARGETS: dict[str, AnyHttpUrl] = Field(
+        default_factory=lambda: {
+            "GATEWAY_SERVICE_P1": "http://vm-gateway-p1:8000",
+            "AUTHENTICATION_SERVICE_P1": "http://vm-auth-p1:8001",
+            "USER_SERVICE_P1": "http://vm-user-p1:8002",
+            "MESSAGE_SERVICE_P1": "http://vm-message-p1:8003",
+            "HISTORY_SERVICE_P1": "http://vm-history-p1:8004",
+            "AUDIT_SERVICE_P1": "http://vm-audit-p1:8005",
+            "ENCRYPTION_SERVICE_P1": "http://vm-encryption-p1:8006",
+            "DATABASE_SERVICE_P1": "http://vm-database-p1:8007",
+            "FILES_SERVICE_P1": "http://vm-files-p1:8008",
+        },
+        min_length=1,
+    )
 
     POLL_INTERVAL_SECONDS: float = Field(default=15.0, ge=0.5, le=3600.0)
     POLL_TIMEOUT_SECONDS: float = Field(default=4.0, gt=0.1, le=30.0)
@@ -68,10 +82,10 @@ class Settings(BaseSettings):
     @field_validator("SERVICE_TOKEN_SHARED_SECRET")
     @classmethod
     def validate_shared_secret(cls, secret: SecretStr) -> SecretStr:
-        """Exige secreto criptografico valido sin placeholders."""
+        """Permite secreto vacio en modo sin tokens o exige minimo 32 caracteres si se define."""
         raw = secret.get_secret_value().strip()
-        if len(raw) < 32:
-            raise ValueError("SERVICE_TOKEN_SHARED_SECRET debe tener al menos 32 caracteres.")
+        if raw and len(raw) < 32:
+            raise ValueError("Si se define SERVICE_TOKEN_SHARED_SECRET debe tener al menos 32 caracteres.")
         if raw.startswith("CHANGE_ME_") or raw.startswith("REPLACE_WITH_"):
             raise ValueError("SERVICE_TOKEN_SHARED_SECRET contiene un placeholder no reemplazado.")
         return secret

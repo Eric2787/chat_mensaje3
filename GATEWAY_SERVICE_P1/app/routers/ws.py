@@ -12,38 +12,45 @@ from websockets.exceptions import WebSocketException
 
 from app.exceptions import GatewayError
 from app.logging_config import log_event
-from app.security.jwt_validator import AuthenticatedPrincipal, extract_bearer_token
+from app.security.jwt_validator import AuthenticatedPrincipal
 
 router = APIRouter(tags=["websocket"])
 
 
-def _resolve_ws_token(websocket: WebSocket) -> str:
-    """Obtiene el JWT RS256 desde Authorization Bearer o subprotocolo bearer."""
-    auth_header = websocket.headers.get("authorization")
-    if auth_header:
-        return extract_bearer_token(auth_header)
+def _resolve_ws_principal(websocket: WebSocket) -> AuthenticatedPrincipal:
+    """Obtiene identidad de actor y rol desde cabeceras o query params sin tokens."""
+    actor_id = (
+        websocket.headers.get("x-actor-id")
+        or websocket.query_params.get("user_id")
+        or ""
+    ).strip()
+    if not actor_id or len(actor_id) > 64:
+        raise GatewayError(
+            status_code=401,
+            code="AUTHENTICATION_REQUIRED",
+            message="Se requiere cabecera X-Actor-ID o parametro user_id para abrir WebSocket.",
+        )
 
-    subprotocols = websocket.headers.get("sec-websocket-protocol", "")
-    for item in subprotocols.split(","):
-        cleaned = item.strip()
-        if cleaned.lower().startswith("bearer.") and len(cleaned) > 7:
-            return cleaned[7:].strip()
-
-    raise GatewayError(
-        status_code=401,
-        code="AUTHENTICATION_REQUIRED",
-        message="Se requiere token Bearer para abrir WebSocket.",
+    role = (
+        websocket.headers.get("x-actor-role")
+        or websocket.query_params.get("role")
+        or "USER"
+    ).strip().upper() or "USER"
+    session_id = (websocket.headers.get("x-session-id") or "ws-session").strip()
+    return AuthenticatedPrincipal(
+        actor_id=actor_id,
+        role=role,
+        jti=session_id,
+        claims={"sub": actor_id, "role": role},
     )
 
 
 @router.websocket("/ws/chat")
 async def websocket_chat_relay(websocket: WebSocket) -> None:
-    """Valida JWT externo, inyecta X-Service-Token y retransmite trafico WS bidireccional."""
+    """Valida identidad de actor, aplica circuit breaker y retransmite WS bidireccional."""
     settings = websocket.app.state.settings
     logger = websocket.app.state.logger
     metrics = websocket.app.state.metrics
-    validator = websocket.app.state.jwt_validator
-    token_minter = websocket.app.state.token_minter
     breakers = websocket.app.state.circuit_breakers
     internal_ssl_context = websocket.app.state.internal_ssl_context
 
@@ -51,8 +58,7 @@ async def websocket_chat_relay(websocket: WebSocket) -> None:
     source_ip = websocket.client.host if websocket.client else "unknown"
 
     try:
-        raw_token = _resolve_ws_token(websocket)
-        principal: AuthenticatedPrincipal = validator.validate_token(raw_token)
+        principal = _resolve_ws_principal(websocket)
     except GatewayError as exc:
         log_event(
             logger,
@@ -82,7 +88,7 @@ async def websocket_chat_relay(websocket: WebSocket) -> None:
         logger,
         logging.INFO,
         "gateway_ws_connected",
-        "Sesion WebSocket autenticada y aceptada",
+        "Sesion WebSocket aceptada",
         method="WS",
         path="/ws/chat",
         status_code=101,
@@ -92,14 +98,7 @@ async def websocket_chat_relay(websocket: WebSocket) -> None:
         correlation_id=correlation_id,
     )
 
-    service_token = token_minter.mint(
-        audience="MESSAGE_SERVICE_P1",
-        actor_id=principal.actor_id,
-        actor_role=principal.role,
-        correlation_id=correlation_id,
-    )
     upstream_headers = {
-        "X-Service-Token": service_token,
         "X-Correlation-ID": correlation_id,
         "X-Actor-ID": principal.actor_id,
         "X-Actor-Role": principal.role,

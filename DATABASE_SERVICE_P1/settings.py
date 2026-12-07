@@ -15,8 +15,7 @@ class Settings(BaseSettings):
     """Configuracion estricta del microservicio DATABASE_SERVICE_P1."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_file=None,
         extra="ignore",
         case_sensitive=False,
     )
@@ -26,20 +25,21 @@ class Settings(BaseSettings):
     host: str = Field(default="0.0.0.0", min_length=1, max_length=255)
     port: int = Field(default=8007, ge=1, le=65535)
 
+    # Configuracion Oracle 19c editable directamente aqui (o cambiar db_backend="memory" para pruebas sin Oracle)
     db_backend: Literal["oracle", "memory"] = Field(default="oracle")
-    oracle_user: str | None = Field(default=None, max_length=128)
-    oracle_password: SecretStr | None = Field(default=None)
-    oracle_dsn: str | None = Field(default=None, max_length=256)
+    oracle_user: str | None = Field(default="chat_app", max_length=128)
+    oracle_password: SecretStr | None = Field(default=SecretStr("ChatOracle2026"))
+    oracle_dsn: str | None = Field(default="vm-oracle-p1:1521/ORCLPDB1", max_length=256)
     oracle_pool_min: int = Field(default=2, ge=1, le=100)
     oracle_pool_max: int = Field(default=16, ge=1, le=200)
     oracle_pool_increment: int = Field(default=2, ge=1, le=20)
     oracle_pool_timeout: int = Field(default=30, ge=1, le=300)
     oracle_call_timeout_ms: int = Field(default=5000, ge=100, le=60000)
 
-    service_auth_required: bool = Field(default=True)
+    service_auth_required: bool = Field(default=False)
     service_auth_audience: str = Field(default="DATABASE_SERVICE_P1", min_length=3, max_length=64)
     service_auth_allowed_issuers: str = Field(
-        default="AUTH_SERVICE_P1,USER_SERVICE_P1,CHAT_SERVICE_P1,AUDIT_SERVICE_P1,ENCRYPTION_SERVICE_P1,GATEWAY_SERVICE_P1,FILES_SERVICE_P1"
+        default="AUTHENTICATION_SERVICE_P1,USER_SERVICE_P1,MESSAGE_SERVICE_P1,FILES_SERVICE_P1,HISTORY_SERVICE_P1,AUDIT_SERVICE_P1,ENCRYPTION_SERVICE_P1,GATEWAY_SERVICE_P1"
     )
     service_auth_public_keys_dir: str | None = Field(default=None)
     service_auth_public_keys_json: str | None = Field(default=None)

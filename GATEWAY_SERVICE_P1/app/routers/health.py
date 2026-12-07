@@ -31,15 +31,13 @@ async def health_ready(request: Request) -> Response:
     breaker_states = await breakers.snapshot()
     open_breakers = [name for name, state in breaker_states.items() if state == "OPEN"]
 
-    jwt_ready = getattr(request.app.state, "jwt_validator", None) is not None
     proxy_ready = getattr(request.app.state, "backend_proxy", None) is not None
-    ready = jwt_ready and proxy_ready
+    ready = proxy_ready
 
     payload = {
         "status": "ready" if ready else "not_ready",
         "service": settings.SERVICE_NAME,
         "checks": {
-            "jwt_public_key_loaded": jwt_ready,
             "backend_proxy_ready": proxy_ready,
             "circuit_breakers": breaker_states,
             "degraded_backends": open_breakers,

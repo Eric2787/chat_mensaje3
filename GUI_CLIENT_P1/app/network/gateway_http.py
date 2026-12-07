@@ -100,33 +100,49 @@ class GatewayHttpClient:
         )
 
     def login(self, *, username: str, password: str) -> AuthSession:
-        """Autentica en /api/v1/auth/login y guarda tokens sin persistir la contraseña."""
+        """Autentica en /api/v1/auth/login y guarda sesion activa sin persistir contraseña."""
         data = self._request(
             "POST",
             "/api/v1/auth/login",
             json_body={"username": username, "password": password},
             authenticated=False,
         )
-        access_token = str(data.get("access_token", ""))
-        refresh_token = str(data.get("refresh_token", ""))
-        if not access_token:
+        user_info = data.get("user") if isinstance(data.get("user"), dict) else {}
+        resolved_username = str(user_info.get("username") or data.get("username") or username)
+        resolved_user_id = str(
+            user_info.get("user_id") or data.get("user_id") or ""
+        ).strip()
+        resolved_role = str(user_info.get("role") or data.get("role") or "USER").strip() or "USER"
+        resolved_session_id = str(
+            data.get("session_id") or user_info.get("session_id") or "direct-session"
+        ).strip() or "direct-session"
+        access_token = str(data.get("access_token") or "").strip()
+        refresh_token = str(data.get("refresh_token") or "").strip()
+
+        if not resolved_user_id and not access_token:
             raise GatewayApiError(
                 status_code=502,
                 code="INVALID_AUTH_RESPONSE",
-                message="El Gateway no devolvio un token de acceso valido.",
+                message="El Gateway no devolvio una identidad de sesion valida.",
             )
 
-        user_info = data.get("user") if isinstance(data.get("user"), dict) else {}
-        resolved_username = str(user_info.get("username") or username)
-        self._token_store.save_tokens(
+        effective_user_id = resolved_user_id or resolved_username
+        self._token_store.save_session(
+            user_id=effective_user_id,
             username=resolved_username,
-            access_token=access_token,
-            refresh_token=refresh_token,
+            role=resolved_role,
+            session_id=resolved_session_id,
         )
+        if access_token:
+            self._token_store.save_tokens(
+                username=resolved_username,
+                access_token=access_token,
+                refresh_token=refresh_token,
+            )
         return AuthSession(
-            user_id=str(user_info.get("user_id") or data.get("user_id") or resolved_username),
+            user_id=effective_user_id,
             username=resolved_username,
-            role=str(user_info.get("role") or data.get("role") or "USER"),
+            role=resolved_role,
             display_name=str(user_info.get("display_name") or resolved_username),
         )
 
@@ -346,8 +362,9 @@ class GatewayHttpClient:
     def download_file(self, *, file_id: str, destination_path: Path) -> Path:
         """Descarga un archivo descifrado desde /api/v1/files/{id}/download verificando SHA-256."""
         correlation_id = str(uuid.uuid4())
+        actor_headers = self._token_store.get_actor_headers()
         token = self._token_store.get_access_token()
-        if not token:
+        if not actor_headers and not token:
             raise GatewayApiError(
                 status_code=401,
                 code="SESSION_REQUIRED",
@@ -356,10 +373,10 @@ class GatewayHttpClient:
             )
         path = f"/api/v1/files/{file_id}/download"
         url = path if self._owns_client else f"{self._base_url}{path}"
-        headers = {
-            "X-Correlation-ID": correlation_id,
-            "Authorization": f"Bearer {token}",
-        }
+        headers: dict[str, str] = {"X-Correlation-ID": correlation_id}
+        headers.update(actor_headers)
+        if token and not actor_headers:
+            headers["Authorization"] = f"Bearer {token}"
         try:
             response = self._client.request(method="GET", url=url, headers=headers)
         except httpx.HTTPError as exc:
@@ -369,12 +386,6 @@ class GatewayHttpClient:
                 message="No fue posible conectar con el API Gateway.",
                 correlation_id=correlation_id,
             ) from exc
-
-        if response.status_code == 401 and self.refresh_session():
-            new_token = self._token_store.get_access_token()
-            if new_token:
-                headers["Authorization"] = f"Bearer {new_token}"
-                response = self._client.request(method="GET", url=url, headers=headers)
 
         if response.status_code >= 400:
             raise self._parse_error_response(response, correlation_id)
@@ -414,15 +425,18 @@ class GatewayHttpClient:
         if extra_headers:
             headers.update(extra_headers)
         if authenticated:
+            actor_headers = self._token_store.get_actor_headers()
             token = self._token_store.get_access_token()
-            if not token:
+            if not actor_headers and not token:
                 raise GatewayApiError(
                     status_code=401,
                     code="SESSION_REQUIRED",
                     message="Debe iniciar sesion primero.",
                     correlation_id=correlation_id,
                 )
-            headers["Authorization"] = f"Bearer {token}"
+            headers.update(actor_headers)
+            if token and not actor_headers:
+                headers["Authorization"] = f"Bearer {token}"
 
         url = path if self._owns_client else f"{self._base_url}{path}"
         try:
@@ -451,18 +465,6 @@ class GatewayHttpClient:
                 message="No fue posible conectar con el API Gateway.",
                 correlation_id=correlation_id,
             ) from exc
-
-        if response.status_code == 401 and authenticated and allow_refresh_retry:
-            if self.refresh_session():
-                return self._request(
-                    method,
-                    path,
-                    json_body=json_body,
-                    params=params,
-                    extra_headers=extra_headers,
-                    authenticated=authenticated,
-                    allow_refresh_retry=False,
-                )
 
         if response.status_code >= 400:
             raise self._parse_error_response(response, correlation_id)

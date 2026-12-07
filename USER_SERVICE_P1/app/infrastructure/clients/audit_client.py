@@ -101,13 +101,16 @@ class AuditHttpClient(AuditServiceClient):
                 "correlation_id": event.correlation_id,
                 "metadata": mask_sensitive_data(event.metadata),
             }
+            audit_headers = {
+                "X-Source-Service": self._service_name,
+                "X-Correlation-ID": event.correlation_id,
+                "Accept": "application/json",
+            }
+            if self._service_token:
+                audit_headers["X-Service-Token"] = self._service_token
             response = await self._client.post(
                 "/api/v1/audit/events",
-                headers={
-                    "X-Service-Token": self._service_token,
-                    "X-Correlation-ID": event.correlation_id,
-                    "Accept": "application/json",
-                },
+                headers=audit_headers,
                 json=body,
             )
             if response.status_code < 400:

@@ -1,4 +1,4 @@
-[Unit]
+﻿[Unit]
 Description=Chat Distribuido P1 - History Service (Paginated Conversations & Retention)
 Documentation=file:///opt/chat-distribuido/HISTORY_SERVICE_P1/README.md
 After=network-online.target
@@ -9,7 +9,6 @@ Type=simple
 User=chat-svc
 Group=chat-svc
 WorkingDirectory=/opt/chat-distribuido/HISTORY_SERVICE_P1
-EnvironmentFile=/etc/chat-distribuido/history.env
 ExecStart=/opt/chat-distribuido/HISTORY_SERVICE_P1/.venv/bin/python run.py
 Restart=on-failure
 RestartSec=5

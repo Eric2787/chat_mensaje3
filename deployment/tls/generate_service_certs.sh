@@ -19,7 +19,7 @@ mkdir -p "$OUT_DIR"
 chmod 750 "$OUT_DIR"
 
 declare -A SERVICE_IPS=(
-  ["gateway"]="192.168.10.10"
+  ["gateway"]="192.168.."
   ["authentication"]="192.168.10.11"
   ["user"]="192.168.10.12"
   ["message"]="192.168.10.13"

@@ -13,8 +13,7 @@ class Settings(BaseSettings):
     """Configuracion del microservicio de autenticacion validada al arranque."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_file=None,
         extra="ignore",
         case_sensitive=True,
     )
@@ -22,7 +21,7 @@ class Settings(BaseSettings):
     SERVICE_NAME: str = Field(default="AUTHENTICATION_SERVICE_P1", min_length=3, max_length=64)
     SERVICE_INSTANCE_ID: str = Field(default="auth-node-01", min_length=2, max_length=64)
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
-    HOST: str = Field(default="127.0.0.1", min_length=1, max_length=128)
+    HOST: str = Field(default="0.0.0.0", min_length=1, max_length=128)
     PORT: int = Field(default=8001, ge=1024, le=65535)
 
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
@@ -30,17 +29,19 @@ class Settings(BaseSettings):
     LOG_MAX_BYTES: int = Field(default=10485760, ge=1024, le=104857600)
     LOG_BACKUP_COUNT: int = Field(default=5, ge=1, le=50)
 
-    CORS_ALLOWED_ORIGINS: list[str] = Field(default_factory=lambda: ["https://localhost:8443"])
+    CORS_ALLOWED_ORIGINS: list[str] = Field(
+        default_factory=lambda: ["http://vm-gateway-p1:8000", "http://localhost:8000"]
+    )
 
     TLS_ENABLED: bool = False
     TLS_CERT_PATH: str | None = None
     TLS_KEY_PATH: str | None = None
 
     JWT_ALGORITHM: Literal["RS256"] = "RS256"
-    JWT_ISSUER: str = Field(default="chat_distribuido_p1.auth", min_length=3, max_length=128)
-    JWT_AUDIENCE: str = Field(default="chat_distribuido_p1.api", min_length=3, max_length=128)
-    JWT_PRIVATE_KEY_PATH: str = Field(min_length=3)
-    JWT_PUBLIC_KEY_PATH: str = Field(min_length=3)
+    JWT_ISSUER: str = Field(default="AUTHENTICATION_SERVICE_P1", min_length=3, max_length=128)
+    JWT_AUDIENCE: str = Field(default="chat_distribuido_p1", min_length=3, max_length=128)
+    JWT_PRIVATE_KEY_PATH: str | None = Field(default=None)
+    JWT_PUBLIC_KEY_PATH: str | None = Field(default=None)
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, ge=1, le=60)
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=7, ge=1, le=90)
 
@@ -53,10 +54,10 @@ class Settings(BaseSettings):
     RATE_LIMIT_REQUESTS: int = Field(default=30, ge=1, le=10000)
     RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
 
-    DATABASE_SERVICE_URL: AnyHttpUrl
-    AUDIT_SERVICE_URL: AnyHttpUrl
-    INTERNAL_SERVICE_TOKEN: SecretStr
-    SERVICE_CLIENT_SECRET: SecretStr
+    DATABASE_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-database-p1:8007")
+    AUDIT_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-audit-p1:8005")
+    INTERNAL_SERVICE_TOKEN: SecretStr = Field(default=SecretStr(""))
+    SERVICE_CLIENT_SECRET: SecretStr = Field(default=SecretStr(""))
 
     HTTP_CLIENT_TIMEOUT_SECONDS: float = Field(default=5.0, ge=0.5, le=60.0)
     HTTP_CLIENT_MAX_RETRIES: int = Field(default=2, ge=0, le=5)
@@ -92,10 +93,10 @@ class Settings(BaseSettings):
     @field_validator("INTERNAL_SERVICE_TOKEN", "SERVICE_CLIENT_SECRET")
     @classmethod
     def validate_non_empty_secret(cls, value: SecretStr) -> SecretStr:
-        """Valida que los secretos no esten vacios ni contengan espacios en blanco."""
+        """Permite secreto vacio en modo sin tokens o exige minimo 16 si se define."""
         raw = value.get_secret_value().strip()
-        if len(raw) < 16:
-            raise ValueError("Los secretos de servicio deben tener al menos 16 caracteres.")
+        if raw and len(raw) < 16:
+            raise ValueError("Si se define un secreto de servicio debe tener al menos 16 caracteres.")
         return value
 
     @model_validator(mode="after")

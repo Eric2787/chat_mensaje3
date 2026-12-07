@@ -107,7 +107,7 @@ def test_required_files_exist_in_all_services() -> None:
             missing.append(f"{svc}/ (directorio de servicio faltante)")
             continue
 
-        for fixed_file in ("requirements.txt", ".env.example", "README.md"):
+        for fixed_file in ("requirements.txt", "README.md"):
             if not (svc_dir / fixed_file).is_file():
                 missing.append(f"{svc}/{fixed_file}")
 

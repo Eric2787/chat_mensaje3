@@ -79,10 +79,12 @@ class DatabaseHttpClient:
         allow_retry = upper_method in IDEMPOTENT_METHODS
         attempts = (self._max_retries + 1) if allow_retry else 1
         headers = {
-            "X-Service-Token": self._service_token,
+            "X-Source-Service": "USER_SERVICE_P1",
             "X-Correlation-ID": correlation_id,
             "Accept": "application/json",
         }
+        if self._service_token:
+            headers["X-Service-Token"] = self._service_token
 
         last_exc: Exception | None = None
         for attempt in range(attempts):

@@ -66,15 +66,15 @@ class BackendProxyClient:
         *,
         http_client: httpx.AsyncClient,
         service_urls: dict[str, str],
-        token_minter: ServiceTokenMinter,
         circuit_breakers: CircuitBreakerRegistry,
         metrics: GatewayMetricsRegistry,
         logger: logging.Logger,
         retry_max_attempts: int,
         retry_base_delay: float,
         retry_max_delay: float,
+        token_minter: ServiceTokenMinter | None = None,
     ) -> None:
-        """Inicializa dependencias de red, seguridad y resiliencia del proxy."""
+        """Inicializa dependencias de red y resiliencia del proxy."""
         self._client = http_client
         self._service_urls = {k: v.rstrip("/") for k, v in service_urls.items()}
         self._token_minter = token_minter
@@ -132,6 +132,7 @@ class BackendProxyClient:
             actor_role=actor_role,
             correlation_id=correlation_id,
             source_ip=source_ip,
+            session_id=request.headers.get("X-Session-ID"),
         )
 
         clean_path = target_path if target_path.startswith("/") else f"/{target_path}"
@@ -220,8 +221,10 @@ class BackendProxyClient:
         actor_role: str,
         correlation_id: str,
         source_ip: str,
+        session_id: str | None = None,
     ) -> dict[str, str]:
-        """Filtra cabeceras inseguras e inyecta X-Service-Token y trazabilidad."""
+        """Filtra cabeceras hop-by-hop e inyecta contexto de actor y trazabilidad sin tokens."""
+        _ = target_service
         headers: dict[str, str] = {}
         for key, value in request_headers.items():
             if key.lower() not in _HOP_BY_HOP_HEADERS:
@@ -231,12 +234,8 @@ class BackendProxyClient:
         headers["X-Forwarded-For"] = source_ip
         headers["X-Actor-ID"] = actor_id
         headers["X-Actor-Role"] = actor_role
-        headers["X-Service-Token"] = self._token_minter.mint(
-            audience=target_service,
-            actor_id=actor_id,
-            actor_role=actor_role,
-            correlation_id=correlation_id,
-        )
+        if session_id:
+            headers["X-Session-ID"] = session_id
         return headers
 
     @staticmethod

@@ -1,4 +1,4 @@
-[Unit]
+﻿[Unit]
 Description=Chat Distribuido P1 - Monitoring Service (Health Aggregator & Alert Webhook Receiver)
 Documentation=file:///opt/chat-distribuido/MONITORING_SERVICE_P1/README.md
 After=network-online.target
@@ -9,7 +9,6 @@ Type=simple
 User=chat-svc
 Group=chat-svc
 WorkingDirectory=/opt/chat-distribuido/MONITORING_SERVICE_P1
-EnvironmentFile=/etc/chat-distribuido/monitoring.env
 ExecStart=/opt/chat-distribuido/MONITORING_SERVICE_P1/.venv/bin/python run.py
 Restart=on-failure
 RestartSec=5

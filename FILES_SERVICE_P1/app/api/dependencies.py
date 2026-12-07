@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import Depends, Header, Request
 
 from app.application.services.file_service import FileApplicationService
+from app.domain.exceptions import AuthenticationError
 from app.domain.repositories import (
     AuditGateway,
     ConversationAccessRepository,
@@ -34,7 +35,7 @@ class ServiceContainer:
     """Contenedor de clientes, repositorios, almacenamiento y servicio de aplicacion."""
 
     settings: Settings
-    jwt_verifier: JwtTokenVerifier
+    jwt_verifier: JwtTokenVerifier | None
     blob_storage: EncryptedBlobStorage
     file_service: FileApplicationService
     db_client: Any | None = None
@@ -44,7 +45,12 @@ class ServiceContainer:
     @classmethod
     def build(cls, settings: Settings) -> ServiceContainer:
         """Instancia el grafo completo de dependencias del microservicio."""
-        jwt_verifier = JwtTokenVerifier(settings)
+        has_jwt_key = (
+            bool(settings.jwt_public_key_pem and settings.jwt_public_key_pem.strip())
+            or (settings.jwt_public_key_path is not None)
+            or (settings.jwt_secret_key is not None)
+        )
+        jwt_verifier = JwtTokenVerifier(settings) if has_jwt_key else None
         db_client = DatabaseServiceClient(settings)
         encryption_client = EncryptionServiceClient(settings)
         audit_client = AuditServiceClient(settings)
@@ -88,7 +94,12 @@ class ServiceContainer:
         audit_client: Any | None = None,
     ) -> ServiceContainer:
         """Construye contenedor con adaptadores inyectados (util para pruebas aisladas)."""
-        jwt_verifier = JwtTokenVerifier(settings)
+        has_jwt_key = (
+            bool(settings.jwt_public_key_pem and settings.jwt_public_key_pem.strip())
+            or (settings.jwt_public_key_path is not None)
+            or (settings.jwt_secret_key is not None)
+        )
+        jwt_verifier = JwtTokenVerifier(settings) if has_jwt_key else None
         file_service = FileApplicationService(
             conversation_repo=conversation_repo,
             file_repo=file_repo,
@@ -122,12 +133,22 @@ def get_container(request: Request) -> ServiceContainer:
 
 def get_current_user(
     authorization: str | None = Header(default=None, alias="Authorization"),
+    x_actor_id: str | None = Header(default=None, alias="X-Actor-ID"),
+    x_actor_role: str = Header(default="USER", alias="X-Actor-Role"),
     container: ServiceContainer = Depends(get_container),
 ) -> AuthenticatedUser:
-    """Autentica al usuario mediante JWT Bearer y actualiza actor_id en contexto."""
-    user = container.jwt_verifier.verify_bearer_header(authorization)
-    actor_id_ctx.set(user.user_id)
-    return user
+    """Resuelve identidad via Bearer JWT (si esta activo) o cabeceras confiables del Gateway."""
+    if container.jwt_verifier is not None and authorization and authorization.startswith("Bearer "):
+        user = container.jwt_verifier.verify_bearer_header(authorization)
+        actor_id_ctx.set(user.user_id)
+        return user
+
+    actor_id = (x_actor_id or "").strip()
+    if not actor_id:
+        raise AuthenticationError("Cabecera X-Actor-ID requerida.")
+    role_value = (x_actor_role or "USER").strip().upper() or "USER"
+    actor_id_ctx.set(actor_id)
+    return AuthenticatedUser(user_id=actor_id, roles=(role_value,), permissions=())
 
 
 def get_file_service(

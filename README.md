@@ -77,13 +77,14 @@ chat_distribuido_p1/
 
 ---
 
-## Inicio Rápido (Desarrollo Local / Laboratorio Multi-VM)
+## Inicio Rápido (Clone-and-Run Multi-VM sin Tokens ni `.env`)
 
-1. **Preparar Oracle Database 19c** siguiendo [docs/ORACLE_CONFIGURATION.md](docs/ORACLE_CONFIGURATION.md) y los scripts de [database/README.md](database/README.md).
-2. **Generar certificados TLS / mTLS de la CA interna** siguiendo [docs/TLS_CONFIGURATION.md](docs/TLS_CONFIGURATION.md).
-3. **Instalar dependencias en cada VM** con Python 3.14 y entorno virtual `.venv` siguiendo [docs/DEPLOYMENT_LINUX.md](docs/DEPLOYMENT_LINUX.md) o [docs/DEPLOYMENT_WINDOWS.md](docs/DEPLOYMENT_WINDOWS.md).
-4. **Configurar secretos en archivos `.env` locales** (fuera de Git, permisos `0600`) a partir de `config/service.env.example` en cada servicio.
-5. **Arrancar servicios en orden de dependencia** (`DATABASE_SERVICE_P1` -> `ENCRYPTION_SERVICE_P1` -> `AUDIT_SERVICE_P1` -> `AUTHENTICATION_SERVICE_P1` / `USER_SERVICE_P1` -> `MESSAGE_SERVICE_P1` / `FILES_SERVICE_P1` / `HISTORY_SERVICE_P1` -> `GATEWAY_SERVICE_P1` -> `MONITORING_SERVICE_P1` -> `GUI_CLIENT_P1`) según [docs/SERVICE_MANAGEMENT.md](docs/SERVICE_MANAGEMENT.md).
+Cada servicio incluye sus parámetros directamente en su propio `settings.py` (`HOST="0.0.0.0"`, `TLS_ENABLED=False`, URLs `http://vm-*-p1:<puerto>`, sin archivos `.env` ni intercambio de tokens JWT/`X-Service-Token`).
+
+1. **Preparar Oracle Database 19c** siguiendo [docs/ORACLE_CONFIGURATION.md](docs/ORACLE_CONFIGURATION.md) y los scripts de [database/README.md](database/README.md), y ajustar `oracle_user` / `oracle_password` / `oracle_dsn` en `DATABASE_SERVICE_P1/settings.py` si tu VM usa credenciales o DSN distintos.
+2. **Clonar el repositorio en cada VM** e instalar dependencias con Python 3.14 y entorno virtual `.venv` siguiendo [docs/DEPLOYMENT_LINUX.md](docs/DEPLOYMENT_LINUX.md) o [docs/DEPLOYMENT_WINDOWS.md](docs/DEPLOYMENT_WINDOWS.md).
+3. **Ajustar hostnames o puertos en `settings.py`** únicamente si las VMs no usan los hostnames por defecto (`vm-gateway-p1`, `vm-auth-p1`, `vm-user-p1`, `vm-message-p1`, `vm-history-p1`, `vm-audit-p1`, `vm-encryption-p1`, `vm-database-p1`, `vm-files-p1`, `vm-monitoring-p1`, `vm-oracle-p1`).
+4. **Arrancar cada servicio directamente** (`python run.py`) en orden de dependencia (`DATABASE_SERVICE_P1` -> `ENCRYPTION_SERVICE_P1` -> `AUDIT_SERVICE_P1` -> `AUTHENTICATION_SERVICE_P1` / `USER_SERVICE_P1` -> `MESSAGE_SERVICE_P1` / `FILES_SERVICE_P1` / `HISTORY_SERVICE_P1` -> `GATEWAY_SERVICE_P1` -> `MONITORING_SERVICE_P1` -> `GUI_CLIENT_P1`) según [docs/SERVICE_MANAGEMENT.md](docs/SERVICE_MANAGEMENT.md). El `GATEWAY_SERVICE_P1` actúa como middleware central validando cabeceras de actor, rate limiting, tamaño de carga y enrutamiento.
 
 ---
 
@@ -100,10 +101,12 @@ chat_distribuido_p1/
   - [docs/KEY_MANAGEMENT.md](docs/KEY_MANAGEMENT.md) — AES-256-GCM, HKDF-SHA-256, RS256 y HMAC
   - [docs/KEY_ROTATION.md](docs/KEY_ROTATION.md) — Procedimiento de rotación sin interrupción
   - [docs/FIREWALL_RULES.md](docs/FIREWALL_RULES.md) — Reglas `firewalld`, `ufw`, `nftables` y Windows Firewall
+  - [docs/install_guides/GUIA_INTERCAMBIO_TOKENS_CHAT_DISTRIBUIDO_P1.pdf](docs/install_guides/GUIA_INTERCAMBIO_TOKENS_CHAT_DISTRIBUIDO_P1.pdf) — Guía detallada en PDF de generación, distribución e intercambio de tokens S2S y JWT
 - **Despliegue y Base de Datos:**
   - [docs/DEPLOYMENT_LINUX.md](docs/DEPLOYMENT_LINUX.md) — Rocky, Kali, Debian, Fedora, Ubuntu, Mint, Arch, CachyOS
   - [docs/DEPLOYMENT_WINDOWS.md](docs/DEPLOYMENT_WINDOWS.md) — Despliegue nativo en Windows 11
   - [docs/ORACLE_CONFIGURATION.md](docs/ORACLE_CONFIGURATION.md) — Oracle 19c Thin mode, PDB, cuentas y pool
+  - [docs/install_guides/](docs/install_guides/) — Guías individuales en PDF para instalar cada uno de los 11 microservicios/componentes (`INSTALACION_<SERVICIO>.pdf`)
 - **Operación, Observabilidad y Calidad:**
   - [docs/OPERATIONS.md](docs/OPERATIONS.md) — Operación diaria, SLA y runbooks
   - [docs/SERVICE_MANAGEMENT.md](docs/SERVICE_MANAGEMENT.md) — Control de servicios `systemd` y Windows

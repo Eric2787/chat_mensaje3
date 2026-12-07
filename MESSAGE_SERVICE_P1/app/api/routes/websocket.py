@@ -34,20 +34,41 @@ async def _authenticate_websocket(
     container: ServiceContainer,
     correlation_id: str,
 ) -> AuthenticatedUser:
-    """Autentica via cabecera Authorization Bearer o primer mensaje de handshake 'auth'."""
+    """Autentica WebSocket via JWT (si esta activo), cabeceras del Gateway o frame 'auth'."""
     auth_header = websocket.headers.get("authorization")
-    if auth_header:
+    if auth_header and container.jwt_verifier is not None:
         return container.jwt_verifier.verify_bearer_header(auth_header)
+
+    header_actor = (
+        websocket.headers.get("x-actor-id")
+        or websocket.query_params.get("user_id")
+        or ""
+    ).strip()
+    if header_actor:
+        role_val = (websocket.headers.get("x-actor-role") or "USER").strip().upper() or "USER"
+        return AuthenticatedUser(user_id=header_actor, roles=(role_val,), permissions=())
 
     first_frame = await asyncio.wait_for(websocket.receive_json(), timeout=10.0)
     if not isinstance(first_frame, dict) or first_frame.get("type") != "auth":
         raise ServiceBaseError(
             code="WS_AUTH_REQUIRED",
-            message="Se requiere mensaje inicial de tipo 'auth' con token JWT.",
+            message="Se requiere cabecera X-Actor-ID o mensaje inicial de tipo 'auth' con user_id.",
             status_code=401,
         )
     token = str(first_frame.get("token", "")).strip()
-    user = container.jwt_verifier.verify_token(token)
+    if token and container.jwt_verifier is not None:
+        user = container.jwt_verifier.verify_token(token)
+    else:
+        user_id = str(first_frame.get("user_id", "")).strip()
+        if not user_id:
+            raise ServiceBaseError(
+                code="WS_AUTH_REQUIRED",
+                message="user_id requerido en el mensaje inicial 'auth'.",
+                status_code=401,
+            )
+        role_val = str(first_frame.get("role", "USER")).strip().upper() or "USER"
+        user = AuthenticatedUser(user_id=user_id, roles=(role_val,), permissions=())
+
     log_structured_event(
         level=logging.INFO,
         event_name="ws_first_frame_authenticated",

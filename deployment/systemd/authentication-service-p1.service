@@ -1,4 +1,4 @@
-[Unit]
+﻿[Unit]
 Description=Chat Distribuido P1 - Authentication Service (Argon2id + RS256 JWT)
 Documentation=file:///opt/chat-distribuido/AUTHENTICATION_SERVICE_P1/README.md
 After=network-online.target
@@ -9,7 +9,6 @@ Type=simple
 User=chat-svc
 Group=chat-svc
 WorkingDirectory=/opt/chat-distribuido/AUTHENTICATION_SERVICE_P1
-EnvironmentFile=/etc/chat-distribuido/authentication.env
 ExecStart=/opt/chat-distribuido/AUTHENTICATION_SERVICE_P1/.venv/bin/python run.py
 Restart=on-failure
 RestartSec=5

@@ -43,8 +43,7 @@ class Settings(BaseSettings):
     """Configuracion estricta e independiente de FILES_SERVICE_P1."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_file=None,
         case_sensitive=False,
         extra="ignore",
     )
@@ -54,7 +53,7 @@ class Settings(BaseSettings):
     environment: Literal["development", "staging", "production", "test"] = Field(
         default="development"
     )
-    host: str = Field(default="127.0.0.1", min_length=1, max_length=255)
+    host: str = Field(default="0.0.0.0", min_length=1, max_length=255)
     port: int = Field(default=8008, ge=1, le=65535)
     workers: int = Field(default=1, ge=1, le=32)
 
@@ -64,7 +63,7 @@ class Settings(BaseSettings):
     log_backup_count: int = Field(default=10, ge=1, le=100)
 
     cors_allowed_origins: list[str] = Field(
-        default_factory=lambda: ["https://localhost:8443"]
+        default_factory=lambda: ["http://vm-gateway-p1:8000", "http://localhost:8000"]
     )
     trusted_proxy_ips: list[str] = Field(default_factory=lambda: ["127.0.0.1"])
 
@@ -76,17 +75,21 @@ class Settings(BaseSettings):
     jwt_secret_key: SecretStr | None = Field(default=None)
 
     service_auth_token: SecretStr = Field(
-        description="Token compartido obligatorio para autenticacion servicio-a-servicio."
+        default=SecretStr(""),
+        description="Token compartido opcional para autenticacion servicio-a-servicio.",
     )
 
     database_service_url: AnyHttpUrl = Field(
-        description="URL base de DATABASE_SERVICE_P1."
+        default="http://vm-database-p1:8007",
+        description="URL base de DATABASE_SERVICE_P1.",
     )
     encryption_service_url: AnyHttpUrl = Field(
-        description="URL base de ENCRYPTION_SERVICE_P1."
+        default="http://vm-encryption-p1:8006",
+        description="URL base de ENCRYPTION_SERVICE_P1.",
     )
     audit_service_url: AnyHttpUrl = Field(
-        description="URL base de AUDIT_SERVICE_P1."
+        default="http://vm-audit-p1:8005",
+        description="URL base de AUDIT_SERVICE_P1.",
     )
 
     files_storage_dir: Path = Field(default=Path("storage/encrypted_files"))
@@ -98,7 +101,7 @@ class Settings(BaseSettings):
         default_factory=lambda: list(DEFAULT_ALLOWED_EXTENSIONS)
     )
 
-    tls_enabled: bool = Field(default=True)
+    tls_enabled: bool = Field(default=False)
     tls_ca_cert_path: Path | None = Field(default=None)
     tls_client_cert_path: Path | None = Field(default=None)
     tls_client_key_path: Path | None = Field(default=None)
@@ -143,10 +146,10 @@ class Settings(BaseSettings):
     @field_validator("service_auth_token")
     @classmethod
     def validate_service_token_non_empty(cls, token: SecretStr) -> SecretStr:
-        """Verifica que el token entre servicios tenga longitud minima segura."""
+        """Permite token vacio en modo sin tokens o exige minimo 16 caracteres si se configura."""
         raw = token.get_secret_value().strip()
-        if len(raw) < 16:
-            raise ValueError("SERVICE_AUTH_TOKEN debe tener al menos 16 caracteres.")
+        if raw and len(raw) < 16:
+            raise ValueError("Si se configura SERVICE_AUTH_TOKEN debe tener al menos 16 caracteres.")
         if raw.startswith("CHANGE_ME_") or raw.startswith("REPLACE_WITH_"):
             raise ValueError("SERVICE_AUTH_TOKEN contiene un marcador de plantilla.")
         return token
@@ -178,22 +181,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_security_and_tls_consistency(self) -> Settings:
-        """Verifica consistencia de claves JWT, mTLS y HTTPS en produccion."""
-        if self.jwt_algorithm == "RS256":
-            has_pem = bool(self.jwt_public_key_pem and self.jwt_public_key_pem.strip())
-            has_path = self.jwt_public_key_path is not None
-            if not has_pem and not has_path:
-                raise ValueError(
-                    "JWT_PUBLIC_KEY_PEM o JWT_PUBLIC_KEY_PATH es obligatorio cuando JWT_ALGORITHM=RS256."
-                )
-        elif self.jwt_algorithm == "HS256":
-            if (
-                self.jwt_secret_key is None
-                or len(self.jwt_secret_key.get_secret_value().strip()) < 32
-            ):
-                raise ValueError(
-                    "JWT_SECRET_KEY (>=32 caracteres) es obligatorio cuando JWT_ALGORITHM=HS256."
-                )
+        """Verifica consistencia opcional de claves JWT, mTLS y HTTPS en produccion."""
+        if (
+            self.jwt_algorithm == "HS256"
+            and self.jwt_secret_key is not None
+            and len(self.jwt_secret_key.get_secret_value().strip()) < 32
+        ):
+            raise ValueError(
+                "JWT_SECRET_KEY (>=32 caracteres) es obligatorio cuando se configura HS256."
+            )
 
         if (self.tls_client_cert_path is None) != (self.tls_client_key_path is None):
             raise ValueError(

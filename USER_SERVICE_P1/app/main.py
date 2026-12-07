@@ -51,10 +51,14 @@ def create_app(
             infra_clients.database_client  # type: ignore[union-attr]
         )
         application.state.audit_client = audit_client_override or infra_clients.audit_client  # type: ignore[union-attr]
-        application.state.jwt_verifier = RS256JwtVerifier(
-            public_key_path=cfg.JWT_PUBLIC_KEY_PATH,
-            issuer=cfg.JWT_ISSUER,
-            audience=cfg.JWT_AUDIENCE,
+        application.state.jwt_verifier = (
+            RS256JwtVerifier(
+                public_key_path=cfg.JWT_PUBLIC_KEY_PATH,
+                issuer=cfg.JWT_ISSUER,
+                audience=cfg.JWT_AUDIENCE,
+            )
+            if cfg.JWT_PUBLIC_KEY_PATH
+            else None
         )
         try:
             yield

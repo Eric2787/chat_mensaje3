@@ -19,10 +19,11 @@ def main() -> int:
         print(f"ERROR de configuracion: {exc}", file=sys.stderr)
         return 1
 
-    required_files = [
-        ("JWT_PRIVATE_KEY_PATH", settings.JWT_PRIVATE_KEY_PATH),
-        ("JWT_PUBLIC_KEY_PATH", settings.JWT_PUBLIC_KEY_PATH),
-    ]
+    required_files: list[tuple[str, str]] = []
+    if settings.JWT_PRIVATE_KEY_PATH:
+        required_files.append(("JWT_PRIVATE_KEY_PATH", settings.JWT_PRIVATE_KEY_PATH))
+    if settings.JWT_PUBLIC_KEY_PATH:
+        required_files.append(("JWT_PUBLIC_KEY_PATH", settings.JWT_PUBLIC_KEY_PATH))
     if settings.TLS_ENABLED:
         required_files.append(("TLS_CERT_PATH", settings.TLS_CERT_PATH or ""))
         required_files.append(("TLS_KEY_PATH", settings.TLS_KEY_PATH or ""))

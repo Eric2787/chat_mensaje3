@@ -11,18 +11,17 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Parametros de configuracion del API Gateway cargados desde variables de entorno."""
+    """Parametros de configuracion del API Gateway declarados directamente en settings.py."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_file=None,
         case_sensitive=True,
         extra="ignore",
     )
 
     SERVICE_NAME: str = "GATEWAY_SERVICE_P1"
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
-    HOST: str = "127.0.0.1"
+    HOST: str = "0.0.0.0"
     PORT: int = Field(default=8000, ge=1, le=65535)
 
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
@@ -35,24 +34,17 @@ class Settings(BaseSettings):
     TLS_KEY_FILE: Path | None = None
     INTERNAL_TLS_CA_FILE: Path | None = None
 
-    CORS_ALLOWED_ORIGINS: list[str] = Field(default_factory=lambda: ["https://localhost:8443"])
+    CORS_ALLOWED_ORIGINS: list[str] = Field(
+        default_factory=lambda: ["http://localhost:8000", "http://vm-gateway-p1:8000"]
+    )
 
-    JWT_PUBLIC_KEY_PATH: Path | None = None
-    JWT_PUBLIC_KEY_PEM: str | None = None
-    JWT_ALGORITHM: Literal["RS256"] = "RS256"
-    JWT_ISSUER: str = Field(default="AUTHENTICATION_SERVICE_P1", min_length=1)
-    JWT_AUDIENCE: str = Field(default="chat_distribuido_p1", min_length=1)
-
-    SERVICE_TOKEN_SHARED_SECRET: SecretStr
-    SERVICE_TOKEN_TTL_SECONDS: int = Field(default=60, ge=5, le=300)
-
-    AUTH_SERVICE_URL: AnyHttpUrl
-    USER_SERVICE_URL: AnyHttpUrl
-    MESSAGE_SERVICE_URL: AnyHttpUrl
-    MESSAGE_WS_URL: str
-    HISTORY_SERVICE_URL: AnyHttpUrl
-    AUDIT_SERVICE_URL: AnyHttpUrl
-    FILES_SERVICE_URL: AnyHttpUrl = Field(default="https://localhost:8008")
+    AUTH_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-auth-p1:8001")
+    USER_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-user-p1:8002")
+    MESSAGE_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-message-p1:8003")
+    MESSAGE_WS_URL: str = "ws://vm-message-p1:8003/ws/chat"
+    HISTORY_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-history-p1:8004")
+    AUDIT_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-audit-p1:8005")
+    FILES_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-files-p1:8008")
 
     MAX_REQUEST_SIZE_BYTES: int = Field(default=1_048_576, ge=1024, le=16_777_216)
     MAX_FILE_UPLOAD_SIZE_BYTES: int = Field(default=15_728_640, ge=1024, le=33_554_432)
@@ -89,17 +81,6 @@ class Settings(BaseSettings):
             raise ValueError("CORS_ALLOWED_ORIGINS debe incluir al menos un origen valido.")
         return cleaned
 
-    @field_validator("SERVICE_TOKEN_SHARED_SECRET")
-    @classmethod
-    def validate_shared_secret(cls, secret: SecretStr) -> SecretStr:
-        """Exige longitud minima criptografica y prohibe placeholders."""
-        raw = secret.get_secret_value().strip()
-        if len(raw) < 32:
-            raise ValueError("SERVICE_TOKEN_SHARED_SECRET debe tener al menos 32 caracteres.")
-        if raw.startswith("CHANGE_ME_") or raw.startswith("REPLACE_WITH_"):
-            raise ValueError("SERVICE_TOKEN_SHARED_SECRET contiene un placeholder no reemplazado.")
-        return secret
-
     @field_validator("MESSAGE_WS_URL")
     @classmethod
     def validate_ws_url(cls, value: str) -> str:
@@ -111,11 +92,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_cross_fields(self) -> Settings:
-        """Valida coherencia entre clave publica JWT, TLS y reintentos."""
-        if self.JWT_PUBLIC_KEY_PATH is None and not (
-            self.JWT_PUBLIC_KEY_PEM and self.JWT_PUBLIC_KEY_PEM.strip()
-        ):
-            raise ValueError("Debe configurar JWT_PUBLIC_KEY_PATH o JWT_PUBLIC_KEY_PEM.")
+        """Valida coherencia entre TLS y reintentos."""
         if self.TLS_ENABLED and (self.TLS_CERT_FILE is None or self.TLS_KEY_FILE is None):
             raise ValueError("TLS_ENABLED=true requiere TLS_CERT_FILE y TLS_KEY_FILE.")
         if self.RETRY_MAX_DELAY_SECONDS < self.RETRY_BASE_DELAY_SECONDS:

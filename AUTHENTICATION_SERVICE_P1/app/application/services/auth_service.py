@@ -49,7 +49,7 @@ class AuthenticationService:
         repository: AuthRepository,
         audit_client: AuditServiceClient,
         password_hasher: Argon2PasswordService,
-        jwt_provider: RS256JwtProvider,
+        jwt_provider: RS256JwtProvider | None = None,
         rate_limiter: SlidingWindowRateLimiter,
         max_failed_attempts: int = 5,
         lockout_minutes: int = 15,
@@ -244,30 +244,38 @@ class AuthenticationService:
         )
         await self._repository.create_session(session=session, correlation_id=command.correlation_id)
 
-        raw_refresh_token = generate_opaque_refresh_token()
-        refresh_record = RefreshTokenRecord(
-            token_id=str(uuid4()),
-            session_id=session_id,
-            user_id=creds.user_id,
-            token_family_id=token_family_id,
-            token_hash_sha256=hash_refresh_token(raw_refresh_token),
-            parent_token_id=None,
-            is_used=False,
-            is_revoked=False,
-            issued_at_utc=now,
-            expires_at_utc=refresh_expires,
-            used_at_utc=None,
-        )
-        await self._repository.create_refresh_token(
-            token=refresh_record,
-            correlation_id=command.correlation_id,
-        )
+        if self._jwt_provider is not None:
+            raw_refresh_token = generate_opaque_refresh_token()
+            refresh_record = RefreshTokenRecord(
+                token_id=str(uuid4()),
+                session_id=session_id,
+                user_id=creds.user_id,
+                token_family_id=token_family_id,
+                token_hash_sha256=hash_refresh_token(raw_refresh_token),
+                parent_token_id=None,
+                is_used=False,
+                is_revoked=False,
+                issued_at_utc=now,
+                expires_at_utc=refresh_expires,
+                used_at_utc=None,
+            )
+            await self._repository.create_refresh_token(
+                token=refresh_record,
+                correlation_id=command.correlation_id,
+            )
 
-        access_token, expires_in, _ = self._jwt_provider.create_access_token(
-            user_id=creds.user_id,
-            role=creds.role,
-            session_id=session_id,
-        )
+            access_token, expires_in, _ = self._jwt_provider.create_access_token(
+                user_id=creds.user_id,
+                role=creds.role,
+                session_id=session_id,
+            )
+            token_type = "Bearer"
+        else:
+            raw_refresh_token = ""
+            access_token = ""
+            expires_in = 0
+            token_type = "none"
+
         AUTH_LOGIN_ATTEMPTS_TOTAL.labels(result="success").inc()
         await self._audit_client.emit_event(
             AuditEventPayload(
@@ -285,7 +293,7 @@ class AuthenticationService:
         return TokenPair(
             access_token=access_token,
             refresh_token=raw_refresh_token,
-            token_type="Bearer",
+            token_type=token_type,
             expires_in=expires_in,
             session_id=session_id,
             user_id=creds.user_id,
@@ -526,6 +534,8 @@ class AuthenticationService:
 
     async def introspect(self, query: IntrospectTokenQuery) -> IntrospectResponse:
         """Valida firma RS256, vigencia y estado activo de la sesion."""
+        if self._jwt_provider is None:
+            return IntrospectResponse(active=False)
         try:
             claims = self._jwt_provider.verify_access_token(query.token)
         except TokenExpiredOrInvalidError:

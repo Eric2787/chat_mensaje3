@@ -235,3 +235,15 @@ def test_log_masking_redacts_secrets_and_deks() -> None:
     assert masked["content_b64"] == "[REDACTED]"
     assert masked["authorization"] == "[REDACTED]"
     assert masked["file_id"] == "file-123"
+
+
+def test_tokenless_settings_defaults(tmp_path: Path) -> None:
+    """Verifica que Settings arranca sin .env, sin tokens y sin TLS por defecto."""
+    cfg = Settings(
+        log_dir=tmp_path / "logs",
+        files_storage_dir=tmp_path / "storage",
+    )
+    assert cfg.host == "0.0.0.0"
+    assert cfg.tls_enabled is False
+    assert cfg.service_auth_token.get_secret_value() == ""
+    assert str(cfg.database_service_url).startswith("http://")

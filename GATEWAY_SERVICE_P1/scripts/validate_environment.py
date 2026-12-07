@@ -19,9 +19,6 @@ def main() -> int:
         print(f"ERROR de configuracion: {exc}", file=sys.stderr)
         return 1
 
-    if settings.JWT_PUBLIC_KEY_PATH and not Path(settings.JWT_PUBLIC_KEY_PATH).is_file():
-        print(f"ERROR: Falta JWT_PUBLIC_KEY_PATH={settings.JWT_PUBLIC_KEY_PATH}", file=sys.stderr)
-        return 1
     if settings.TLS_ENABLED:
         for attr in ("TLS_CERT_FILE", "TLS_KEY_FILE"):
             p = getattr(settings, attr)

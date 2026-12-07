@@ -40,9 +40,9 @@ def get_audit_client(request: Request) -> AuditServiceClient:
     return request.app.state.audit_client
 
 
-def get_jwt_verifier(request: Request) -> RS256JwtVerifier:
-    """Retorna el verificador RS256 de llave publica."""
-    return request.app.state.jwt_verifier
+def get_jwt_verifier(request: Request) -> RS256JwtVerifier | None:
+    """Retorna el verificador RS256 si esta habilitado."""
+    return getattr(request.app.state, "jwt_verifier", None)
 
 
 def get_user_service(
@@ -61,29 +61,43 @@ def get_user_service(
 def get_current_principal(
     request: Request,
     authorization: str | None = Header(default=None, alias="Authorization"),
-    verifier: RS256JwtVerifier = Depends(get_jwt_verifier),
+    x_actor_id: str | None = Header(default=None, alias="X-Actor-ID"),
+    x_actor_role: str = Header(default="USER", alias="X-Actor-Role"),
+    verifier: RS256JwtVerifier | None = Depends(get_jwt_verifier),
 ) -> AuthenticatedPrincipal:
-    """Extrae y verifica el JWT RS256 Bearer del usuario autenticado."""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise TokenInvalidError("Cabecera Authorization Bearer requerida.")
-    token = authorization.removeprefix("Bearer ").strip()
-    if not token:
-        raise TokenInvalidError("Token Bearer vacio.")
-    principal = verifier.verify_token(token)
-    request.state.actor_id = principal.user_id
-    return principal
+    """Extrae identidad via Bearer JWT (si esta activo) o cabeceras confiables del Gateway."""
+    if verifier is not None and authorization and authorization.startswith("Bearer "):
+        token = authorization.removeprefix("Bearer ").strip()
+        if not token:
+            raise TokenInvalidError("Token Bearer vacio.")
+        principal = verifier.verify_token(token)
+        request.state.actor_id = principal.user_id
+        return principal
+
+    actor_id = (x_actor_id or "").strip()
+    if not actor_id:
+        raise TokenInvalidError("Cabecera X-Actor-ID requerida.")
+    try:
+        role_val = Role(x_actor_role.strip().upper())
+    except ValueError:
+        role_val = Role.USER
+    request.state.actor_id = actor_id
+    return AuthenticatedPrincipal(user_id=actor_id, role=role_val, session_id="direct-session")
 
 
 def get_user_or_service_caller(
     request: Request,
     authorization: str | None = Header(default=None, alias="Authorization"),
+    x_actor_id: str | None = Header(default=None, alias="X-Actor-ID"),
+    x_actor_role: str = Header(default="USER", alias="X-Actor-Role"),
+    x_source_service: str | None = Header(default=None, alias="X-Source-Service"),
     x_service_token: str | None = Header(default=None, alias="X-Service-Token"),
-    verifier: RS256JwtVerifier = Depends(get_jwt_verifier),
+    verifier: RS256JwtVerifier | None = Depends(get_jwt_verifier),
     settings: Settings = Depends(get_app_settings),
 ) -> CallerContext:
-    """Autoriza creacion de perfil por servicio interno autenticado o usuario con JWT."""
-    if x_service_token is not None:
-        expected = settings.SERVICE_CLIENT_SECRET.get_secret_value()
+    """Autoriza creacion de perfil por servicio interno o actor propagado por Gateway."""
+    expected = settings.SERVICE_CLIENT_SECRET.get_secret_value().strip()
+    if x_service_token is not None and expected:
         if verify_service_token(x_service_token, expected):
             request.state.actor_id = "internal-service"
             return CallerContext(
@@ -93,9 +107,20 @@ def get_user_or_service_caller(
             )
         raise TokenInvalidError("X-Service-Token invalido.")
 
+    if x_source_service and not (x_actor_id or "").strip():
+        caller = x_source_service.strip()
+        request.state.actor_id = caller
+        return CallerContext(
+            actor_id=caller,
+            role=None,
+            is_internal_service=True,
+        )
+
     principal = get_current_principal(
         request=request,
         authorization=authorization,
+        x_actor_id=x_actor_id,
+        x_actor_role=x_actor_role,
         verifier=verifier,
     )
     return CallerContext(

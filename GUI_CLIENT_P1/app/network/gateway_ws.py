@@ -109,17 +109,18 @@ class GatewayWebSocketClient:
         """Conecta y reconecta con backoff exponencial + full jitter mientras siga activo."""
         attempt = 0
         while not self._stop_event.is_set():
+            actor_headers = self._token_store.get_actor_headers()
             token = self._token_store.get_access_token()
-            if not token:
+            if not actor_headers and not token:
                 self._emit_status("Disconnected")
                 await asyncio.sleep(0.5)
                 continue
 
             self._emit_status("Connecting" if attempt == 0 else "Reconnecting")
-            headers = {
-                "Authorization": f"Bearer {token}",
-                "X-Correlation-ID": str(uuid.uuid4()),
-            }
+            headers: dict[str, str] = {"X-Correlation-ID": str(uuid.uuid4())}
+            headers.update(actor_headers)
+            if token and not actor_headers:
+                headers["Authorization"] = f"Bearer {token}"
             connect_kwargs: dict[str, Any] = {
                 "additional_headers": headers,
                 "ping_interval": self._heartbeat,

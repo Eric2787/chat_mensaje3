@@ -15,8 +15,7 @@ class Settings(BaseSettings):
     """Configuracion estricta del microservicio AUDIT_SERVICE_P1."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_file=None,
         extra="ignore",
         case_sensitive=False,
     )
@@ -26,15 +25,19 @@ class Settings(BaseSettings):
     host: str = Field(default="0.0.0.0", min_length=1, max_length=255)
     port: int = Field(default=8005, ge=1, le=65535)
 
-    audit_hmac_key: SecretStr = Field(...)
+    audit_hmac_key: SecretStr = Field(
+        default=SecretStr("chat-distribuido-p1-audit-hmac-key-change-per-deployment-2026")
+    )
     audit_storage_backend: Literal["database_service", "memory"] = Field(default="database_service")
-    database_service_url: str | None = Field(default=None, max_length=512)
+    database_service_url: str | None = Field(
+        default="http://vm-database-p1:8007", max_length=512
+    )
     database_service_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
 
-    service_auth_required: bool = Field(default=True)
+    service_auth_required: bool = Field(default=False)
     service_auth_audience: str = Field(default="AUDIT_SERVICE_P1", min_length=3, max_length=64)
     service_auth_allowed_issuers: str = Field(
-        default="AUTH_SERVICE_P1,USER_SERVICE_P1,CHAT_SERVICE_P1,DATABASE_SERVICE_P1,ENCRYPTION_SERVICE_P1,GATEWAY_SERVICE_P1,FILES_SERVICE_P1"
+        default="AUTHENTICATION_SERVICE_P1,USER_SERVICE_P1,MESSAGE_SERVICE_P1,FILES_SERVICE_P1,HISTORY_SERVICE_P1,DATABASE_SERVICE_P1,ENCRYPTION_SERVICE_P1,GATEWAY_SERVICE_P1"
     )
     service_auth_public_keys_dir: str | None = Field(default=None)
     service_auth_public_keys_json: str | None = Field(default=None)

@@ -178,6 +178,9 @@ class EncryptionKeyMetadataEntity:
     algorithm: str
     kdf_algorithm: str
     status: str
+    created_at_utc: datetime
+    rotated_at_utc: datetime | None
+    retired_at_utc: datetime | None
 
 
 @dataclass
@@ -205,6 +208,3 @@ class ChatFileEntity:
     created_at_utc: datetime
     deleted_at_utc: datetime | None = None
     idempotent_replay: bool = False
-    created_at_utc: datetime
-    rotated_at_utc: datetime | None
-    retired_at_utc: datetime | None

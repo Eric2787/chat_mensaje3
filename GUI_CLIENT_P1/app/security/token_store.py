@@ -15,11 +15,14 @@ except ImportError:  # pragma: no cover
 
 
 class SecureTokenStore:
-    """Guarda access_token y refresh_token sin almacenar nunca contraseñas."""
+    """Almacena identidad de sesion activa sin persistir nunca contraseñas."""
 
     _ACCESS_KEY = "access_token"
     _REFRESH_KEY = "refresh_token"
     _USER_KEY = "session_user"
+    _USER_ID_KEY = "session_user_id"
+    _ROLE_KEY = "session_role"
+    _SESSION_ID_KEY = "session_id"
 
     def __init__(self, service_name: str, *, prefer_keyring: bool = True) -> None:
         """Inicializa el almacen usando keyring del sistema o memoria aislada."""
@@ -122,6 +125,41 @@ class SecureTokenStore:
                     except KeyringError:
                         continue
 
+    def save_session(
+        self,
+        *,
+        user_id: str,
+        username: str,
+        role: str = "USER",
+        session_id: str = "direct-session",
+    ) -> None:
+        """Guarda metadatos de sesion sin tokens para propagar cabeceras X-Actor-*."""
+        with self._lock:
+            self._memory_vault[self._USER_ID_KEY] = user_id.strip()
+            self._memory_vault[self._USER_KEY] = username.strip()
+            self._memory_vault[self._ROLE_KEY] = (role or "USER").strip().upper() or "USER"
+            self._memory_vault[self._SESSION_ID_KEY] = (
+                (session_id or "direct-session").strip() or "direct-session"
+            )
+
+    def get_actor_headers(self) -> dict[str, str]:
+        """Devuelve cabeceras X-Actor-* de la sesion activa para enviar al Gateway."""
+        with self._lock:
+            user_id = self._memory_vault.get(self._USER_ID_KEY) or self._memory_vault.get(
+                self._USER_KEY
+            )
+            if not user_id:
+                return {}
+            return {
+                "X-Actor-ID": user_id,
+                "X-Actor-Role": self._memory_vault.get(self._ROLE_KEY, "USER"),
+                "X-Session-ID": self._memory_vault.get(self._SESSION_ID_KEY, "direct-session"),
+            }
+
     def has_session(self) -> bool:
-        """Indica si existe un access_token cargado."""
-        return bool(self.get_access_token())
+        """Indica si existe una sesion activa cargada."""
+        with self._lock:
+            has_actor = bool(
+                self._memory_vault.get(self._USER_ID_KEY) or self._memory_vault.get(self._USER_KEY)
+            )
+        return has_actor or bool(self.get_access_token())

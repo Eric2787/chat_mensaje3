@@ -82,14 +82,16 @@ class BaseInternalHttpClient:
         await self._client.aclose()
 
     def _build_headers(self, correlation_id: str | None) -> dict[str, str]:
-        """Construye cabeceras internas de autenticacion y correlacion."""
-        return {
-            "X-Service-Token": self._service_token,
+        """Construye cabeceras internas de trazabilidad y autenticacion opcional."""
+        headers = {
             "X-Source-Service": self._source_service_name,
             "X-Correlation-ID": correlation_id or get_correlation_id(),
             "X-Request-ID": get_request_id(),
             "Accept": "application/json",
         }
+        if self._service_token:
+            headers["X-Service-Token"] = self._service_token
+        return headers
 
     async def request_json(
         self,

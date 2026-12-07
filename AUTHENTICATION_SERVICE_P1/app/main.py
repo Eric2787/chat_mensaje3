@@ -57,13 +57,16 @@ def create_app(
             memory_cost=cfg.ARGON2_MEMORY_COST,
             parallelism=cfg.ARGON2_PARALLELISM,
         )
-        application.state.jwt_provider = RS256JwtProvider(
-            private_key_path=cfg.JWT_PRIVATE_KEY_PATH,
-            public_key_path=cfg.JWT_PUBLIC_KEY_PATH,
-            issuer=cfg.JWT_ISSUER,
-            audience=cfg.JWT_AUDIENCE,
-            access_token_expire_minutes=cfg.ACCESS_TOKEN_EXPIRE_MINUTES,
-        )
+        if cfg.JWT_PRIVATE_KEY_PATH and cfg.JWT_PUBLIC_KEY_PATH:
+            application.state.jwt_provider = RS256JwtProvider(
+                private_key_path=cfg.JWT_PRIVATE_KEY_PATH,
+                public_key_path=cfg.JWT_PUBLIC_KEY_PATH,
+                issuer=cfg.JWT_ISSUER,
+                audience=cfg.JWT_AUDIENCE,
+                access_token_expire_minutes=cfg.ACCESS_TOKEN_EXPIRE_MINUTES,
+            )
+        else:
+            application.state.jwt_provider = None
         application.state.rate_limiter = SlidingWindowRateLimiter(
             max_requests=cfg.RATE_LIMIT_REQUESTS,
             window_seconds=cfg.RATE_LIMIT_WINDOW_SECONDS,

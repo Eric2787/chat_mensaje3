@@ -17,8 +17,7 @@ class Settings(BaseSettings):
     """Parametros del cliente GUI; solo conoce el endpoint del API Gateway."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
+        env_file=None,
         case_sensitive=True,
         extra="ignore",
     )
@@ -26,9 +25,9 @@ class Settings(BaseSettings):
     SERVICE_NAME: str = "GUI_CLIENT_P1"
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
 
-    GATEWAY_BASE_URL: str = "https://localhost:8000"
-    GATEWAY_WS_URL: str | None = None
-    ALLOW_INSECURE_LOCAL_HTTP: bool = False
+    GATEWAY_BASE_URL: str = "http://vm-gateway-p1:8000"
+    GATEWAY_WS_URL: str | None = "ws://vm-gateway-p1:8000/ws/chat"
+    ALLOW_INSECURE_LOCAL_HTTP: bool = True
     TLS_CA_FILE: Path | None = None
 
     HTTP_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0.5, le=60.0)
@@ -57,15 +56,14 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_tls_and_ws_url(self) -> Settings:
-        """Exige HTTPS/WSS fuera de loopback y deriva GATEWAY_WS_URL si no se indico."""
+        """Valida URLs HTTP/HTTPS y WS/WSS del Gateway y deriva GATEWAY_WS_URL si falta."""
         parsed_http = urlparse(self.GATEWAY_BASE_URL)
         host = (parsed_http.hostname or "").lower()
         is_loopback = host in _LOOPBACK_HOSTS
 
-        if parsed_http.scheme == "http" and not (self.ALLOW_INSECURE_LOCAL_HTTP and is_loopback):
+        if parsed_http.scheme == "http" and not self.ALLOW_INSECURE_LOCAL_HTTP and not is_loopback:
             raise ValueError(
-                "GATEWAY_BASE_URL requiere HTTPS (http solo permitido en loopback con "
-                "ALLOW_INSECURE_LOCAL_HTTP=true)."
+                "GATEWAY_BASE_URL requiere HTTPS cuando ALLOW_INSECURE_LOCAL_HTTP=false."
             )
 
         if self.GATEWAY_WS_URL is None or not self.GATEWAY_WS_URL.strip():
@@ -77,10 +75,12 @@ class Settings(BaseSettings):
             ws_host = (parsed_ws.hostname or "").lower()
             if parsed_ws.scheme not in {"wss", "ws"} or not ws_host:
                 raise ValueError("GATEWAY_WS_URL debe comenzar con ws:// o wss://.")
-            if parsed_ws.scheme == "ws" and not (
-                self.ALLOW_INSECURE_LOCAL_HTTP and ws_host in _LOOPBACK_HOSTS
+            if (
+                parsed_ws.scheme == "ws"
+                and not self.ALLOW_INSECURE_LOCAL_HTTP
+                and ws_host not in _LOOPBACK_HOSTS
             ):
-                raise ValueError("GATEWAY_WS_URL requiere WSS fuera de loopback.")
+                raise ValueError("GATEWAY_WS_URL requiere WSS cuando ALLOW_INSECURE_LOCAL_HTTP=false.")
             self.GATEWAY_WS_URL = cleaned_ws
 
         if self.WS_RECONNECT_MAX_SECONDS < self.WS_RECONNECT_BASE_SECONDS:

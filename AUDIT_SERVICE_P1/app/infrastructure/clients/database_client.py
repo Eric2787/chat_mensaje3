@@ -30,8 +30,8 @@ class DatabaseAuditClient:
         self._tls_ca_file = tls_ca_file
 
     def _headers(self) -> dict[str, str]:
-        """Genera cabeceras con X-Service-Token firmado si existe llave privada."""
-        headers: dict[str, str] = {}
+        """Genera cabeceras de origen interno y X-Service-Token firmado si existe llave privada."""
+        headers: dict[str, str] = {"X-Source-Service": "AUDIT_SERVICE_P1"}
         if self._signing_key_path:
             key_file = Path(self._signing_key_path)
             if key_file.is_file():
