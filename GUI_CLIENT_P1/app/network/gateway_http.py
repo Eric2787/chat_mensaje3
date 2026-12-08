@@ -220,11 +220,11 @@ class GatewayHttpClient:
         return [self._parse_contact(item) for item in raw_items if isinstance(item, dict)]
 
     def add_contact(self, target_user_id: str) -> None:
-        """Agrega un contacto mediante POST /api/v1/contacts."""
+        """Agrega un contacto mediante POST /api/v1/contacts/{id}."""
         self._request(
             "POST",
-            "/api/v1/contacts",
-            json_body={"contact_user_id": target_user_id},
+            f"/api/v1/contacts/{target_user_id}",
+            json_body={},
             authenticated=True,
         )
 
@@ -239,11 +239,11 @@ class GatewayHttpClient:
         return [self._parse_contact(item) for item in raw_items if isinstance(item, dict)]
 
     def block_user(self, target_user_id: str) -> None:
-        """Bloquea un usuario en /api/v1/blocked-users."""
+        """Bloquea un usuario en /api/v1/blocked-users/{id}."""
         self._request(
             "POST",
-            "/api/v1/blocked-users",
-            json_body={"blocked_user_id": target_user_id},
+            f"/api/v1/blocked-users/{target_user_id}",
+            json_body={},
             authenticated=True,
         )
 
@@ -263,7 +263,10 @@ class GatewayHttpClient:
                 ConversationItem(
                     conversation_id=str(item.get("conversation_id") or item.get("id") or ""),
                     title=str(item.get("title") or item.get("name") or "Chat"),
-                    participants=[str(p) for p in item.get("participants", [])],
+                    participants=[
+                        str(p.get("user_id", "")) if isinstance(p, dict) else str(p)
+                        for p in item.get("participants", [])
+                    ],
                     unread_count=int(item.get("unread_count", 0)),
                 )
             )
@@ -286,7 +289,10 @@ class GatewayHttpClient:
         return ConversationItem(
             conversation_id=str(conv.get("conversation_id") or conv.get("id") or ""),
             title=str(conv.get("title") or title or "Chat"),
-            participants=[str(p) for p in conv.get("participants", participant_ids)],
+            participants=[
+                str(p.get("user_id", "")) if isinstance(p, dict) else str(p)
+                for p in conv.get("participants", participant_ids)
+            ],
             unread_count=int(conv.get("unread_count", 0)),
         )
 
@@ -307,7 +313,11 @@ class GatewayHttpClient:
         data = self._request(
             "POST",
             "/api/v1/messages",
-            json_body={"conversation_id": conversation_id, "body": body},
+            json_body={
+                "conversation_id": conversation_id,
+                "client_message_id": idempotency_key,
+                "content": body,
+            },
             extra_headers={"Idempotency-Key": idempotency_key},
             authenticated=True,
         )
@@ -498,6 +508,23 @@ class GatewayHttpClient:
                 details=err.get("details", []) if isinstance(err.get("details"), list) else [],
             )
 
+        if isinstance(data, dict) and "detail" in data:
+            detail_val = data["detail"]
+            if isinstance(detail_val, list):
+                return GatewayApiError(
+                    status_code=response.status_code,
+                    code=f"HTTP_{response.status_code}",
+                    message="Error de validacion en la solicitud.",
+                    correlation_id=response.headers.get("X-Correlation-ID", fallback_cid),
+                    details=[d if isinstance(d, dict) else {"message": str(d)} for d in detail_val],
+                )
+            return GatewayApiError(
+                status_code=response.status_code,
+                code=f"HTTP_{response.status_code}",
+                message=str(detail_val),
+                correlation_id=response.headers.get("X-Correlation-ID", fallback_cid),
+            )
+
         return GatewayApiError(
             status_code=response.status_code,
             code=f"HTTP_{response.status_code}",
@@ -508,12 +535,24 @@ class GatewayHttpClient:
     @staticmethod
     def _parse_contact(item: dict[str, Any]) -> ContactItem:
         """Convierte un diccionario JSON en ContactItem."""
-        uid = str(item.get("user_id") or item.get("id") or "")
-        uname = str(item.get("username") or uid)
+        uid = str(
+            item.get("user_id")
+            or item.get("contact_user_id")
+            or item.get("blocked_user_id")
+            or item.get("id")
+            or ""
+        )
+        uname = str(item.get("username") or item.get("contact_username") or uid)
+        display_name = str(
+            item.get("display_name")
+            or item.get("contact_display_name")
+            or item.get("alias_name")
+            or uname
+        )
         return ContactItem(
             user_id=uid,
             username=uname,
-            display_name=str(item.get("display_name") or uname),
+            display_name=display_name,
             status=str(item.get("status") or "active"),
         )
 

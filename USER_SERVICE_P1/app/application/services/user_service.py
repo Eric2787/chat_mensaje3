@@ -450,3 +450,29 @@ class UserApplicationService:
                 correlation_id=command.correlation_id,
             )
         )
+
+    async def list_blocked_users(
+        self,
+        *,
+        blocker_user_id: str,
+        correlation_id: str,
+    ) -> list[dict[str, str]]:
+        """Lista usuarios bloqueados por el usuario autenticado."""
+        blocked_ids = await self._repository.list_blocked_user_ids(
+            user_id=blocker_user_id,
+            correlation_id=correlation_id,
+        )
+        items: list[dict[str, str]] = []
+        for uid in sorted(blocked_ids):
+            profile = await self._repository.get_user_by_id(
+                user_id=uid,
+                correlation_id=correlation_id,
+            )
+            items.append(
+                {
+                    "user_id": uid,
+                    "username": profile.username if profile is not None else uid,
+                    "display_name": profile.display_name if profile is not None else uid,
+                }
+            )
+        return items

@@ -84,8 +84,14 @@ class AuthFrame(ttk.Frame):
         ttk.Label(register_tab, text="Contraseña", style="Card.TLabel").pack(anchor=tk.W)
         self._reg_pass = tk.StringVar()
         ttk.Entry(register_tab, textvariable=self._reg_pass, show="*").pack(
-            fill=tk.X, pady=(2, 12)
+            fill=tk.X, pady=(2, 4)
         )
+        ttk.Label(
+            register_tab,
+            text="Min. 12 caracteres: mayuscula, minuscula, numero y simbolo",
+            style="Muted.TLabel",
+            wraplength=360,
+        ).pack(anchor=tk.W, pady=(0, 10))
 
         ttk.Button(
             register_tab,

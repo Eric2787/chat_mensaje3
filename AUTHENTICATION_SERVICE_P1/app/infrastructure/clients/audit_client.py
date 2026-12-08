@@ -73,9 +73,15 @@ class AuditHttpClient(AuditServiceClient):
             client_cert_path=client_cert_path,
             client_key_path=client_key_path,
         )
+        audit_timeout = httpx.Timeout(
+            connect=min(timeout_seconds, 1.0),
+            read=min(timeout_seconds, 1.5),
+            write=min(timeout_seconds, 1.5),
+            pool=min(timeout_seconds, 1.0),
+        )
         self._client = client or httpx.AsyncClient(
             base_url=self._base_url,
-            timeout=httpx.Timeout(timeout_seconds),
+            timeout=audit_timeout,
             **tls_kwargs,
         )
 

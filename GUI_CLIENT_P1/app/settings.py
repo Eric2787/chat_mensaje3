@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     ALLOW_INSECURE_LOCAL_HTTP: bool = True
     TLS_CA_FILE: Path | None = None
 
-    HTTP_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0.5, le=60.0)
+    HTTP_TIMEOUT_SECONDS: float = Field(default=25.0, gt=0.5, le=60.0)
     WS_RECONNECT_BASE_SECONDS: float = Field(default=0.5, ge=0.1, le=30.0)
     WS_RECONNECT_MAX_SECONDS: float = Field(default=30.0, ge=1.0, le=300.0)
     WS_HEARTBEAT_SECONDS: float = Field(default=20.0, ge=5.0, le=120.0)

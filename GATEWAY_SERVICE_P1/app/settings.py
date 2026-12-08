@@ -52,8 +52,8 @@ class Settings(BaseSettings):
     RATE_LIMIT_IP_MAX_REQUESTS: int = Field(default=120, ge=1, le=100_000)
     RATE_LIMIT_ACTOR_MAX_REQUESTS: int = Field(default=120, ge=1, le=100_000)
 
-    HTTP_TIMEOUT_SECONDS: float = Field(default=5.0, gt=0.1, le=60.0)
-    HTTP_CONNECT_TIMEOUT_SECONDS: float = Field(default=2.0, gt=0.1, le=30.0)
+    HTTP_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0.1, le=60.0)
+    HTTP_CONNECT_TIMEOUT_SECONDS: float = Field(default=5.0, gt=0.1, le=30.0)
     RETRY_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
     RETRY_BASE_DELAY_SECONDS: float = Field(default=0.1, ge=0.01, le=5.0)
     RETRY_MAX_DELAY_SECONDS: float = Field(default=2.0, ge=0.05, le=30.0)

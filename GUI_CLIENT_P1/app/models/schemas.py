@@ -28,7 +28,21 @@ class GatewayApiError(Exception):
 
     def format_for_user(self) -> str:
         """Devuelve un texto legible para mostrar al usuario en la GUI."""
-        return f"[{self.code}] {self.message} (ID: {self.correlation_id})"
+        detail_parts: list[str] = []
+        for item in self.details[:2]:
+            if isinstance(item, dict):
+                field = item.get("field")
+                if not field and isinstance(item.get("loc"), list):
+                    field = ".".join(str(part) for part in item["loc"] if part != "body")
+                msg = item.get("message") or item.get("msg")
+                if field and msg:
+                    detail_parts.append(f"{field}: {msg}")
+                elif msg:
+                    detail_parts.append(str(msg))
+            elif item:
+                detail_parts.append(str(item))
+        detail_suffix = f" ({'; '.join(detail_parts)})" if detail_parts else ""
+        return f"[{self.code}] {self.message}{detail_suffix} (ID: {self.correlation_id})"
 
 
 @dataclass(frozen=True, slots=True)

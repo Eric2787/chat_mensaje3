@@ -143,6 +143,23 @@ async def block_user(
     )
 
 
+@blocks_router.get(
+    "",
+    status_code=status.HTTP_200_OK,
+)
+async def list_blocked_users(
+    request: Request,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    service: UserApplicationService = Depends(get_user_service),
+) -> dict[str, object]:
+    """Lista los usuarios bloqueados por el usuario autenticado."""
+    items = await service.list_blocked_users(
+        blocker_user_id=principal.user_id,
+        correlation_id=getattr(request.state, "correlation_id", "none"),
+    )
+    return {"items": items, "count": len(items)}
+
+
 @blocks_router.delete(
     "/{user_id}",
     response_model=MessageResponse,
