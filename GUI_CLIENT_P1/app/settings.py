@@ -25,8 +25,8 @@ class Settings(BaseSettings):
     SERVICE_NAME: str = "GUI_CLIENT_P1"
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
 
-    GATEWAY_BASE_URL: str = "http://vm-gateway-p1:8000"
-    GATEWAY_WS_URL: str | None = "ws://vm-gateway-p1:8000/ws/chat"
+    GATEWAY_BASE_URL: str = "http://192.168.0.72:8000"
+    GATEWAY_WS_URL: str | None = "ws://192.168.0.72:8000/ws/chat"
     ALLOW_INSECURE_LOCAL_HTTP: bool = True
     TLS_CA_FILE: Path | None = None
 

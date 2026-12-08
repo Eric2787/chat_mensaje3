@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     LOG_BACKUP_COUNT: int = Field(default=5, ge=1, le=50)
 
     CORS_ALLOWED_ORIGINS: list[str] = Field(
-        default_factory=lambda: ["http://vm-gateway-p1:8000", "http://localhost:8000"]
+        default_factory=lambda: ["http://192.168.0.72:8000", "http://localhost:8000"]
     )
 
     TLS_ENABLED: bool = False
@@ -42,8 +42,8 @@ class Settings(BaseSettings):
     JWT_AUDIENCE: str = Field(default="chat_distribuido_p1", min_length=3, max_length=128)
     JWT_PUBLIC_KEY_PATH: str | None = None
 
-    DATABASE_SERVICE_URL: AnyHttpUrl = "http://vm-database-p1:8007"
-    AUDIT_SERVICE_URL: AnyHttpUrl = "http://vm-audit-p1:8005"
+    DATABASE_SERVICE_URL: AnyHttpUrl = "http://192.168.0.219:8007"
+    AUDIT_SERVICE_URL: AnyHttpUrl = "http://192.168.0.77:8005"
     INTERNAL_SERVICE_TOKEN: SecretStr = Field(default=SecretStr(""))
     SERVICE_CLIENT_SECRET: SecretStr = Field(default=SecretStr(""))
 

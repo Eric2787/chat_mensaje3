@@ -18,19 +18,25 @@ class Settings(BaseSettings):
         case_sensitive=True,
     )
 
-    SERVICE_NAME: str = Field(default="AUTHENTICATION_SERVICE_P1", min_length=3, max_length=64)
-    SERVICE_INSTANCE_ID: str = Field(default="auth-node-01", min_length=2, max_length=64)
-    ENVIRONMENT: Literal["development", "staging", "production", "test"] = "development"
+    SERVICE_NAME: str = Field(
+        default="AUTHENTICATION_SERVICE_P1", min_length=3, max_length=64)
+    SERVICE_INSTANCE_ID: str = Field(
+        default="auth-node-01", min_length=2, max_length=64)
+    ENVIRONMENT: Literal["development", "staging",
+                         "production", "test"] = "development"
     HOST: str = Field(default="0.0.0.0", min_length=1, max_length=128)
     PORT: int = Field(default=8001, ge=1024, le=65535)
 
-    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
-    LOG_FILE_PATH: str = Field(default="logs/authentication_service.log", min_length=3)
+    LOG_LEVEL: Literal["DEBUG", "INFO",
+                       "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    LOG_FILE_PATH: str = Field(
+        default="logs/authentication_service.log", min_length=3)
     LOG_MAX_BYTES: int = Field(default=10485760, ge=1024, le=104857600)
     LOG_BACKUP_COUNT: int = Field(default=5, ge=1, le=50)
 
     CORS_ALLOWED_ORIGINS: list[str] = Field(
-        default_factory=lambda: ["http://vm-gateway-p1:8000", "http://localhost:8000"]
+        default_factory=lambda: [
+            "http://192.168.0.72:8000", "http://localhost:8000"]
     )
 
     TLS_ENABLED: bool = False
@@ -38,8 +44,10 @@ class Settings(BaseSettings):
     TLS_KEY_PATH: str | None = None
 
     JWT_ALGORITHM: Literal["RS256"] = "RS256"
-    JWT_ISSUER: str = Field(default="AUTHENTICATION_SERVICE_P1", min_length=3, max_length=128)
-    JWT_AUDIENCE: str = Field(default="chat_distribuido_p1", min_length=3, max_length=128)
+    JWT_ISSUER: str = Field(
+        default="AUTHENTICATION_SERVICE_P1", min_length=3, max_length=128)
+    JWT_AUDIENCE: str = Field(
+        default="chat_distribuido_p1", min_length=3, max_length=128)
     JWT_PRIVATE_KEY_PATH: str | None = Field(default=None)
     JWT_PUBLIC_KEY_PATH: str | None = Field(default=None)
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, ge=1, le=60)
@@ -54,8 +62,9 @@ class Settings(BaseSettings):
     RATE_LIMIT_REQUESTS: int = Field(default=30, ge=1, le=10000)
     RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
 
-    DATABASE_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-database-p1:8007")
-    AUDIT_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-audit-p1:8005")
+    DATABASE_SERVICE_URL: AnyHttpUrl = Field(
+        default="http://192.168.0.219:8007")
+    AUDIT_SERVICE_URL: AnyHttpUrl = Field(default="http://192.168.0.77:8005")
     INTERNAL_SERVICE_TOKEN: SecretStr = Field(default=SecretStr(""))
     SERVICE_CLIENT_SECRET: SecretStr = Field(default=SecretStr(""))
 
@@ -65,7 +74,8 @@ class Settings(BaseSettings):
     HTTP_CLIENT_CERT_PATH: str | None = None
     HTTP_CLIENT_KEY_PATH: str | None = None
     CIRCUIT_BREAKER_FAILURE_THRESHOLD: int = Field(default=5, ge=1, le=50)
-    CIRCUIT_BREAKER_RECOVERY_SECONDS: float = Field(default=30.0, ge=1.0, le=300.0)
+    CIRCUIT_BREAKER_RECOVERY_SECONDS: float = Field(
+        default=30.0, ge=1.0, le=300.0)
 
     @field_validator("HOST")
     @classmethod
@@ -81,13 +91,17 @@ class Settings(BaseSettings):
     def parse_cors_origins(cls, value: object) -> list[str]:
         """Normaliza origenes CORS desde cadena separada por comas o lista."""
         if isinstance(value, str):
-            origins = [item.strip() for item in value.split(",") if item.strip()]
+            origins = [item.strip()
+                       for item in value.split(",") if item.strip()]
         elif isinstance(value, list):
-            origins = [str(item).strip() for item in value if str(item).strip()]
+            origins = [str(item).strip()
+                       for item in value if str(item).strip()]
         else:
-            raise ValueError("CORS_ALLOWED_ORIGINS debe ser una lista o cadena separada por comas.")
+            raise ValueError(
+                "CORS_ALLOWED_ORIGINS debe ser una lista o cadena separada por comas.")
         if any("*" in origin for origin in origins):
-            raise ValueError("CORS_ALLOWED_ORIGINS no puede contener comodines '*'.")
+            raise ValueError(
+                "CORS_ALLOWED_ORIGINS no puede contener comodines '*'.")
         return origins
 
     @field_validator("INTERNAL_SERVICE_TOKEN", "SERVICE_CLIENT_SECRET")
@@ -96,16 +110,19 @@ class Settings(BaseSettings):
         """Permite secreto vacio en modo sin tokens o exige minimo 16 si se define."""
         raw = value.get_secret_value().strip()
         if raw and len(raw) < 16:
-            raise ValueError("Si se define un secreto de servicio debe tener al menos 16 caracteres.")
+            raise ValueError(
+                "Si se define un secreto de servicio debe tener al menos 16 caracteres.")
         return value
 
     @model_validator(mode="after")
     def validate_tls_consistency(self) -> Settings:
         """Verifica coherencia de rutas TLS y mTLS."""
         if self.TLS_ENABLED and (not self.TLS_CERT_PATH or not self.TLS_KEY_PATH):
-            raise ValueError("TLS_ENABLED=true requiere TLS_CERT_PATH y TLS_KEY_PATH.")
+            raise ValueError(
+                "TLS_ENABLED=true requiere TLS_CERT_PATH y TLS_KEY_PATH.")
         if bool(self.HTTP_CLIENT_CERT_PATH) != bool(self.HTTP_CLIENT_KEY_PATH):
-            raise ValueError("mTLS requiere HTTP_CLIENT_CERT_PATH y HTTP_CLIENT_KEY_PATH juntos.")
+            raise ValueError(
+                "mTLS requiere HTTP_CLIENT_CERT_PATH y HTTP_CLIENT_KEY_PATH juntos.")
         return self
 
 

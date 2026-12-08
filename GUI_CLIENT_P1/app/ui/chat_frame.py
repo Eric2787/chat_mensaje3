@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from app.controller.app_controller import AppController
 from app.models.schemas import ChatMessage, ConversationItem, FileAttachmentItem
+from app.ui.theme import PALETTE
 
 
 class ChatFrame(ttk.Frame):
@@ -77,6 +78,9 @@ class ChatFrame(ttk.Frame):
             wrap=tk.WORD,
             bg="#0F172A",
             fg="#F8FAFC",
+            insertbackground=PALETTE["fg"],
+            selectbackground=PALETTE["accent"],
+            selectforeground="#FFFFFF",
             borderwidth=0,
             padx=10,
             pady=8,
@@ -217,7 +221,14 @@ class ChatFrame(ttk.Frame):
         dialog = tk.Toplevel(self)
         dialog.title("Archivos de la conversacion")
         dialog.geometry("520x320")
-        listbox = tk.Listbox(dialog, bg="#0F172A", fg="#F8FAFC")
+        dialog.configure(bg=PALETTE["bg"])
+        listbox = tk.Listbox(
+            dialog,
+            bg="#0F172A",
+            fg="#F8FAFC",
+            selectbackground=PALETTE["accent"],
+            selectforeground="#FFFFFF",
+        )
         listbox.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
         for item in files:
             listbox.insert(

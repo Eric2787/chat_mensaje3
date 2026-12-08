@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     log_backup_count: int = Field(default=10, ge=1, le=100)
 
     cors_allowed_origins: list[str] = Field(
-        default_factory=lambda: ["http://vm-gateway-p1:8000", "http://localhost:8000"]
+        default_factory=lambda: ["http://192.168.0.72:8000", "http://localhost:8000"]
     )
     trusted_proxy_ips: list[str] = Field(default_factory=lambda: ["127.0.0.1"])
 
@@ -50,15 +50,15 @@ class Settings(BaseSettings):
     )
 
     database_service_url: AnyHttpUrl = Field(
-        default="http://vm-database-p1:8007",
+        default="http://192.168.0.219:8007",
         description="URL base de DATABASE_SERVICE_P1.",
     )
     encryption_service_url: AnyHttpUrl = Field(
-        default="http://vm-encryption-p1:8006",
+        default="http://192.168.0.109:8006",
         description="URL base de ENCRYPTION_SERVICE_P1.",
     )
     audit_service_url: AnyHttpUrl = Field(
-        default="http://vm-audit-p1:8005",
+        default="http://192.168.0.77:8005",
         description="URL base de AUDIT_SERVICE_P1.",
     )
 

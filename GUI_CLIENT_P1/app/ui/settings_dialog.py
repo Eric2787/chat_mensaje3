@@ -7,6 +7,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from app.controller.app_controller import AppController
+from app.ui.theme import PALETTE
 
 
 class GatewaySettingsDialog(tk.Toplevel):
@@ -21,6 +22,7 @@ class GatewaySettingsDialog(tk.Toplevel):
         self.resizable(False, False)
         self.transient(parent)
         self.grab_set()
+        self.configure(bg=PALETTE["bg"])
 
         frame = ttk.Frame(self, padding=16, style="Card.TFrame")
         frame.pack(fill=tk.BOTH, expand=True)

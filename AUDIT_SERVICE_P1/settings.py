@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     )
     audit_storage_backend: Literal["database_service", "memory"] = Field(default="database_service")
     database_service_url: str | None = Field(
-        default="http://vm-database-p1:8007", max_length=512
+        default="http://192.168.0.219:8007", max_length=512
     )
     database_service_timeout_seconds: float = Field(default=5.0, ge=0.5, le=30.0)
 

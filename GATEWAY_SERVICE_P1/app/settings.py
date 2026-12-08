@@ -35,16 +35,16 @@ class Settings(BaseSettings):
     INTERNAL_TLS_CA_FILE: Path | None = None
 
     CORS_ALLOWED_ORIGINS: list[str] = Field(
-        default_factory=lambda: ["http://localhost:8000", "http://vm-gateway-p1:8000"]
+        default_factory=lambda: ["http://localhost:8000", "http://192.168.0.72:8000"]
     )
 
-    AUTH_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-auth-p1:8001")
-    USER_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-user-p1:8002")
-    MESSAGE_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-message-p1:8003")
-    MESSAGE_WS_URL: str = "ws://vm-message-p1:8003/ws/chat"
-    HISTORY_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-history-p1:8004")
-    AUDIT_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-audit-p1:8005")
-    FILES_SERVICE_URL: AnyHttpUrl = Field(default="http://vm-files-p1:8008")
+    AUTH_SERVICE_URL: AnyHttpUrl = Field(default="http://192.168.0.92:8001")
+    USER_SERVICE_URL: AnyHttpUrl = Field(default="http://192.168.0.101:8002")
+    MESSAGE_SERVICE_URL: AnyHttpUrl = Field(default="http://192.168.0.151:8003")
+    MESSAGE_WS_URL: str = "ws://192.168.0.151:8003/ws/chat"
+    HISTORY_SERVICE_URL: AnyHttpUrl = Field(default="http://192.168.0.159:8004")
+    AUDIT_SERVICE_URL: AnyHttpUrl = Field(default="http://192.168.0.77:8005")
+    FILES_SERVICE_URL: AnyHttpUrl = Field(default="http://192.168.0.222:8008")
 
     MAX_REQUEST_SIZE_BYTES: int = Field(default=1_048_576, ge=1024, le=16_777_216)
     MAX_FILE_UPLOAD_SIZE_BYTES: int = Field(default=15_728_640, ge=1024, le=33_554_432)

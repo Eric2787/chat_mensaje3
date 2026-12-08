@@ -35,21 +35,21 @@ class Settings(BaseSettings):
     TLS_CA_FILE: Path | None = None
 
     CORS_ALLOWED_ORIGINS: list[str] = Field(
-        default_factory=lambda: ["http://vm-monitoring-p1:9090", "http://localhost:9090"]
+        default_factory=lambda: ["http://192.168.0.72:9090", "http://localhost:9090"]
     )
 
     SERVICE_TOKEN_SHARED_SECRET: SecretStr = Field(default=SecretStr(""))
     SERVICE_TARGETS: dict[str, AnyHttpUrl] = Field(
         default_factory=lambda: {
-            "GATEWAY_SERVICE_P1": "http://vm-gateway-p1:8000",
-            "AUTHENTICATION_SERVICE_P1": "http://vm-auth-p1:8001",
-            "USER_SERVICE_P1": "http://vm-user-p1:8002",
-            "MESSAGE_SERVICE_P1": "http://vm-message-p1:8003",
-            "HISTORY_SERVICE_P1": "http://vm-history-p1:8004",
-            "AUDIT_SERVICE_P1": "http://vm-audit-p1:8005",
-            "ENCRYPTION_SERVICE_P1": "http://vm-encryption-p1:8006",
-            "DATABASE_SERVICE_P1": "http://vm-database-p1:8007",
-            "FILES_SERVICE_P1": "http://vm-files-p1:8008",
+            "GATEWAY_SERVICE_P1": "http://192.168.0.72:8000",
+            "AUTHENTICATION_SERVICE_P1": "http://192.168.0.92:8001",
+            "USER_SERVICE_P1": "http://192.168.0.101:8002",
+            "MESSAGE_SERVICE_P1": "http://192.168.0.151:8003",
+            "HISTORY_SERVICE_P1": "http://192.168.0.159:8004",
+            "AUDIT_SERVICE_P1": "http://192.168.0.77:8005",
+            "ENCRYPTION_SERVICE_P1": "http://192.168.0.109:8006",
+            "DATABASE_SERVICE_P1": "http://192.168.0.219:8007",
+            "FILES_SERVICE_P1": "http://192.168.0.222:8008",
         },
         min_length=1,
     )
