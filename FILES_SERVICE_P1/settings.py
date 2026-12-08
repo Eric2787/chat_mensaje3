@@ -108,13 +108,13 @@ class Settings(BaseSettings):
     server_ssl_cert_path: Path | None = Field(default=None)
     server_ssl_key_path: Path | None = Field(default=None)
 
-    http_connect_timeout_seconds: float = Field(default=3.0, gt=0.1, le=60.0)
+    http_connect_timeout_seconds: float = Field(default=5.0, gt=0.1, le=60.0)
     http_read_timeout_seconds: float = Field(default=15.0, gt=0.1, le=120.0)
     http_write_timeout_seconds: float = Field(default=15.0, gt=0.1, le=120.0)
     http_pool_timeout_seconds: float = Field(default=5.0, gt=0.1, le=60.0)
 
-    circuit_breaker_failure_threshold: int = Field(default=5, ge=1, le=100)
-    circuit_breaker_recovery_seconds: float = Field(default=30.0, ge=1.0, le=600.0)
+    circuit_breaker_failure_threshold: int = Field(default=8, ge=1, le=100)
+    circuit_breaker_recovery_seconds: float = Field(default=15.0, ge=1.0, le=600.0)
     circuit_breaker_half_open_max_calls: int = Field(default=2, ge=1, le=20)
     audit_fail_closed: bool = Field(default=False)
 

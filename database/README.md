@@ -13,6 +13,7 @@ Ejecutar secuencialmente en la PDB destino (`ORCLPDB1` / `XEPDB1`) usando SQLcl 
 2. `sql/011_create_roles.sql`
 3. `sql/012_create_service_accounts.sql` (reemplazando antes las contraseñas temporales)
 4. `sql/013_seed_development.sql`
+5. `sql/014_create_files.sql`
 
 ## Verificación
 Ejecutar los scripts en `verification/`:

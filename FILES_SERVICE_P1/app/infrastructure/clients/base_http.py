@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import ssl
 from typing import TYPE_CHECKING, Any
 
 from app.domain.exceptions import ServiceBaseError, UpstreamServiceUnavailableError
 from app.infrastructure.clients.circuit_breaker import AsyncCircuitBreaker
+from app.infrastructure.logging.logger import log_structured_event
 from app.utils.correlation import get_correlation_id, get_request_id
 from settings import Settings
 
@@ -56,6 +58,7 @@ class BaseInternalHttpClient:
 
         self._httpx = httpx
         self._target_service_name = service_name
+        self._base_url = base_url.rstrip("/")
         self._source_service_name = settings.service_name
         self._service_token = settings.service_auth_token.get_secret_value()
         self._circuit_breaker = AsyncCircuitBreaker(
@@ -73,7 +76,7 @@ class BaseInternalHttpClient:
         )
 
         client_kwargs: dict[str, Any] = {
-            "base_url": base_url.rstrip("/"),
+            "base_url": self._base_url,
             "timeout": effective_timeout,
             "verify": build_tls_context(settings),
         }
@@ -124,6 +127,22 @@ class BaseInternalHttpClient:
                 )
             except (self._httpx.TimeoutException, self._httpx.TransportError) as exc:
                 last_error = exc
+                log_structured_event(
+                    level=logging.ERROR,
+                    event_name="upstream_http_transport_error",
+                    result="ERROR",
+                    method=method,
+                    path=path,
+                    status_code=503,
+                    correlation_id=correlation_id or get_correlation_id(),
+                    details={
+                        "target_service": self._target_service_name,
+                        "base_url": self._base_url,
+                        "attempt": attempt + 1,
+                        "exception_type": type(exc).__name__,
+                        "error_detail": str(exc)[:200],
+                    },
+                )
                 await self._circuit_breaker.record_failure()
                 if attempt + 1 < attempts:
                     await asyncio.sleep(0.1 * (2**attempt))
@@ -136,6 +155,28 @@ class BaseInternalHttpClient:
                 ) from exc
 
             if response.status_code >= 500:
+                err_payload = self._safe_parse_json(response)
+                err_obj = err_payload.get("error") if isinstance(err_payload.get("error"), dict) else {}
+                upstream_code = str(err_obj.get("code") or "")
+                upstream_msg = str(
+                    err_obj.get("message") or response.content.decode("utf-8", errors="replace")
+                )[:250]
+                log_structured_event(
+                    level=logging.ERROR,
+                    event_name="upstream_http_5xx",
+                    result="ERROR",
+                    method=method,
+                    path=path,
+                    status_code=response.status_code,
+                    correlation_id=correlation_id or get_correlation_id(),
+                    details={
+                        "target_service": self._target_service_name,
+                        "base_url": self._base_url,
+                        "attempt": attempt + 1,
+                        "upstream_code": upstream_code,
+                        "upstream_detail": upstream_msg,
+                    },
+                )
                 await self._circuit_breaker.record_failure()
                 if attempt + 1 < attempts and response.status_code in (502, 503, 504):
                     await asyncio.sleep(0.1 * (2**attempt))
@@ -189,6 +230,36 @@ class BaseInternalHttpClient:
                 "/health/ready",
                 headers=self._build_headers(correlation_id),
             )
+            if response.status_code != 200:
+                log_structured_event(
+                    level=logging.WARNING,
+                    event_name="upstream_ready_check_failed",
+                    result="ERROR",
+                    method="GET",
+                    path="/health/ready",
+                    status_code=response.status_code,
+                    correlation_id=correlation_id or get_correlation_id(),
+                    details={
+                        "target_service": self._target_service_name,
+                        "base_url": self._base_url,
+                        "upstream_status": response.status_code,
+                    },
+                )
             return response.status_code == 200
-        except self._httpx.HTTPError:
+        except self._httpx.HTTPError as exc:
+            log_structured_event(
+                level=logging.WARNING,
+                event_name="upstream_ready_check_failed",
+                result="ERROR",
+                method="GET",
+                path="/health/ready",
+                status_code=503,
+                correlation_id=correlation_id or get_correlation_id(),
+                details={
+                    "target_service": self._target_service_name,
+                    "base_url": self._base_url,
+                    "exception_type": type(exc).__name__,
+                    "error_detail": str(exc)[:200],
+                },
+            )
             return False
