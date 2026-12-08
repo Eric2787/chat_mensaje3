@@ -134,7 +134,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 """
                 SELECT USER_ID, USERNAME, DISPLAY_NAME, EMAIL, BIO,
                        IS_ACTIVE, PRIVACY_SEARCHABLE, PRIVACY_SHOW_STATUS,
-                       CREATED_AT_UTC, UPDATED_AT_UTC
+                       SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(UPDATED_AT_UTC)
                 FROM CHAT_USERS
                 WHERE USER_ID = :user_id
                 """,
@@ -176,7 +176,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                     """
                     SELECT USER_ID, USERNAME, DISPLAY_NAME, EMAIL, BIO,
                            IS_ACTIVE, PRIVACY_SEARCHABLE, PRIVACY_SHOW_STATUS,
-                           CREATED_AT_UTC, UPDATED_AT_UTC
+                           SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(UPDATED_AT_UTC)
                     FROM CHAT_USERS
                     WHERE LOWER(USERNAME) = LOWER(:username)
                     """,
@@ -214,7 +214,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                         IS_ACTIVE = :is_active,
                         PRIVACY_SEARCHABLE = :privacy_searchable,
                         PRIVACY_SHOW_STATUS = :privacy_show_status,
-                        UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                        UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE USER_ID = :user_id
                     """,
                     {
@@ -243,7 +243,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                     """
                     SELECT USER_ID, USERNAME, DISPLAY_NAME, EMAIL, BIO,
                            IS_ACTIVE, PRIVACY_SEARCHABLE, PRIVACY_SHOW_STATUS,
-                           CREATED_AT_UTC, UPDATED_AT_UTC
+                           SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(UPDATED_AT_UTC)
                     FROM CHAT_USERS
                     WHERE IS_ACTIVE = 1
                       AND PRIVACY_SEARCHABLE = 1
@@ -282,7 +282,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 )
                 cur.execute(
                     """
-                    SELECT OWNER_USER_ID, CONTACT_USER_ID, ALIAS_NAME, CREATED_AT_UTC
+                    SELECT OWNER_USER_ID, CONTACT_USER_ID, ALIAS_NAME, SYS_EXTRACT_UTC(CREATED_AT_UTC)
                     FROM USER_CONTACTS
                     WHERE OWNER_USER_ID = :owner_id AND CONTACT_USER_ID = :contact_id
                     """,
@@ -327,7 +327,7 @@ class OracleDatabaseBackend(DatabaseRepository):
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT OWNER_USER_ID, CONTACT_USER_ID, ALIAS_NAME, CREATED_AT_UTC
+                    SELECT OWNER_USER_ID, CONTACT_USER_ID, ALIAS_NAME, SYS_EXTRACT_UTC(CREATED_AT_UTC)
                     FROM USER_CONTACTS
                     WHERE OWNER_USER_ID = :owner_id
                     ORDER BY CREATED_AT_UTC DESC
@@ -371,7 +371,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 )
                 cur.execute(
                     """
-                    SELECT BLOCKER_USER_ID, BLOCKED_USER_ID, REASON, CREATED_AT_UTC
+                    SELECT BLOCKER_USER_ID, BLOCKED_USER_ID, REASON, SYS_EXTRACT_UTC(CREATED_AT_UTC)
                     FROM USER_BLOCKS
                     WHERE BLOCKER_USER_ID = :blocker_id AND BLOCKED_USER_ID = :blocked_id
                     """,
@@ -416,7 +416,7 @@ class OracleDatabaseBackend(DatabaseRepository):
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT BLOCKER_USER_ID, BLOCKED_USER_ID, REASON, CREATED_AT_UTC
+                    SELECT BLOCKER_USER_ID, BLOCKED_USER_ID, REASON, SYS_EXTRACT_UTC(CREATED_AT_UTC)
                     FROM USER_BLOCKS
                     WHERE BLOCKER_USER_ID = :blocker_id
                     ORDER BY CREATED_AT_UTC DESC
@@ -522,8 +522,8 @@ class OracleDatabaseBackend(DatabaseRepository):
             cur.execute(
                 """
                 SELECT c.USER_ID, u.USERNAME, c.PASSWORD_HASH, c.ROLE_NAME,
-                       c.FAILED_ATTEMPTS, c.LOCKED_UNTIL_UTC, c.PASSWORD_CHANGED_UTC,
-                       c.IS_ENABLED, c.CREATED_AT_UTC, c.UPDATED_AT_UTC
+                       c.FAILED_ATTEMPTS, SYS_EXTRACT_UTC(c.LOCKED_UNTIL_UTC), SYS_EXTRACT_UTC(c.PASSWORD_CHANGED_UTC),
+                       c.IS_ENABLED, SYS_EXTRACT_UTC(c.CREATED_AT_UTC), SYS_EXTRACT_UTC(c.UPDATED_AT_UTC)
                 FROM AUTH_CREDENTIALS c
                 JOIN CHAT_USERS u ON u.USER_ID = c.USER_ID
                 WHERE c.USER_ID = :user_id
@@ -542,8 +542,8 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     SELECT c.USER_ID, u.USERNAME, c.PASSWORD_HASH, c.ROLE_NAME,
-                           c.FAILED_ATTEMPTS, c.LOCKED_UNTIL_UTC, c.PASSWORD_CHANGED_UTC,
-                           c.IS_ENABLED, c.CREATED_AT_UTC, c.UPDATED_AT_UTC
+                           c.FAILED_ATTEMPTS, SYS_EXTRACT_UTC(c.LOCKED_UNTIL_UTC), SYS_EXTRACT_UTC(c.PASSWORD_CHANGED_UTC),
+                           c.IS_ENABLED, SYS_EXTRACT_UTC(c.CREATED_AT_UTC), SYS_EXTRACT_UTC(c.UPDATED_AT_UTC)
                     FROM AUTH_CREDENTIALS c
                     JOIN CHAT_USERS u ON u.USER_ID = c.USER_ID
                     WHERE LOWER(u.USERNAME) = LOWER(:username)
@@ -587,7 +587,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                     SET FAILED_ATTEMPTS = :failed_attempts,
                         LOCKED_UNTIL_UTC = :locked_until_utc,
                         IS_ENABLED = :is_enabled,
-                        UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                        UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE USER_ID = :user_id
                     """,
                     {
@@ -614,8 +614,8 @@ class OracleDatabaseBackend(DatabaseRepository):
                     SET PASSWORD_HASH = :password_hash,
                         FAILED_ATTEMPTS = 0,
                         LOCKED_UNTIL_UTC = NULL,
-                        PASSWORD_CHANGED_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC'),
-                        UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                        PASSWORD_CHANGED_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00'),
+                        UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE USER_ID = :user_id
                     """,
                     {"password_hash": password_hash, "user_id": user_id},
@@ -674,7 +674,7 @@ class OracleDatabaseBackend(DatabaseRepository):
             cur.execute(
                 """
                 SELECT SESSION_ID, USER_ID, TOKEN_FAMILY_ID, SOURCE_IP, USER_AGENT,
-                       REVOKED, REVOKED_REASON, CREATED_AT_UTC, EXPIRES_AT_UTC, LAST_ACTIVITY_UTC
+                       REVOKED, REVOKED_REASON, SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(EXPIRES_AT_UTC), SYS_EXTRACT_UTC(LAST_ACTIVITY_UTC)
                 FROM AUTH_SESSIONS
                 WHERE SESSION_ID = :session_id
                 """,
@@ -712,7 +712,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                     UPDATE AUTH_SESSIONS
                     SET REVOKED = 1,
                         REVOKED_REASON = :reason,
-                        LAST_ACTIVITY_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                        LAST_ACTIVITY_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE SESSION_ID = :session_id
                     """,
                     {"reason": reason, "session_id": session_id},
@@ -735,7 +735,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                     UPDATE AUTH_SESSIONS
                     SET REVOKED = 1,
                         REVOKED_REASON = :reason,
-                        LAST_ACTIVITY_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                        LAST_ACTIVITY_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE USER_ID = :user_id AND REVOKED = 0
                     """,
                     {"reason": reason, "user_id": user_id},
@@ -814,7 +814,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 """
                 SELECT TOKEN_ID, SESSION_ID, USER_ID, TOKEN_FAMILY_ID,
                        TOKEN_HASH_SHA256, PARENT_TOKEN_ID, IS_USED, IS_REVOKED,
-                       ISSUED_AT_UTC, EXPIRES_AT_UTC, USED_AT_UTC
+                       SYS_EXTRACT_UTC(ISSUED_AT_UTC), SYS_EXTRACT_UTC(EXPIRES_AT_UTC), SYS_EXTRACT_UTC(USED_AT_UTC)
                 FROM AUTH_REFRESH_TOKENS
                 WHERE TOKEN_ID = :token_id
                 """,
@@ -833,7 +833,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                     """
                     SELECT TOKEN_ID, SESSION_ID, USER_ID, TOKEN_FAMILY_ID,
                            TOKEN_HASH_SHA256, PARENT_TOKEN_ID, IS_USED, IS_REVOKED,
-                           ISSUED_AT_UTC, EXPIRES_AT_UTC, USED_AT_UTC
+                           SYS_EXTRACT_UTC(ISSUED_AT_UTC), SYS_EXTRACT_UTC(EXPIRES_AT_UTC), SYS_EXTRACT_UTC(USED_AT_UTC)
                     FROM AUTH_REFRESH_TOKENS
                     WHERE TOKEN_HASH_SHA256 = :token_hash
                     """,
@@ -857,7 +857,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                     """
                     UPDATE AUTH_REFRESH_TOKENS
                     SET IS_USED = 1,
-                        USED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                        USED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE TOKEN_ID = :token_id
                     """,
                     {"token_id": token_id},
@@ -958,7 +958,7 @@ class OracleDatabaseBackend(DatabaseRepository):
             cur.execute(
                 """
                 SELECT CONVERSATION_ID, CONVERSATION_TYPE, TITLE, CREATED_BY,
-                       RETENTION_DAYS, CREATED_AT_UTC, UPDATED_AT_UTC
+                       RETENTION_DAYS, SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(UPDATED_AT_UTC)
                 FROM CHAT_CONVERSATIONS
                 WHERE CONVERSATION_ID = :conversation_id
                 """,
@@ -970,7 +970,7 @@ class OracleDatabaseBackend(DatabaseRepository):
             cur.execute(
                 """
                 SELECT CONVERSATION_ID, USER_ID, PARTICIPANT_ROLE,
-                       JOINED_AT_UTC, LEFT_AT_UTC, IS_ACTIVE
+                       SYS_EXTRACT_UTC(JOINED_AT_UTC), SYS_EXTRACT_UTC(LEFT_AT_UTC), IS_ACTIVE
                 FROM CONVERSATION_PARTICIPANTS
                 WHERE CONVERSATION_ID = :conversation_id
                 ORDER BY JOINED_AT_UTC ASC
@@ -1039,7 +1039,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     SELECT CONVERSATION_ID, USER_ID, PARTICIPANT_ROLE,
-                           JOINED_AT_UTC, LEFT_AT_UTC, IS_ACTIVE
+                           SYS_EXTRACT_UTC(JOINED_AT_UTC), SYS_EXTRACT_UTC(LEFT_AT_UTC), IS_ACTIVE
                     FROM CONVERSATION_PARTICIPANTS
                     WHERE CONVERSATION_ID = :conversation_id AND USER_ID = :user_id
                     """,
@@ -1099,8 +1099,8 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     SELECT MESSAGE_ID, CLIENT_MESSAGE_ID, CONVERSATION_ID, SENDER_ID,
-                           ENCRYPTED_PAYLOAD, ENCRYPTION_KEY_VERSION, CREATED_AT_UTC,
-                           SERVER_RECEIVED_AT_UTC, STATUS, CORRELATION_ID, PAYLOAD_SIZE_BYTES
+                           ENCRYPTED_PAYLOAD, ENCRYPTION_KEY_VERSION, SYS_EXTRACT_UTC(CREATED_AT_UTC),
+                           SYS_EXTRACT_UTC(SERVER_RECEIVED_AT_UTC), STATUS, CORRELATION_ID, PAYLOAD_SIZE_BYTES
                     FROM CHAT_MESSAGES
                     WHERE CONVERSATION_ID = :conversation_id
                       AND SENDER_ID = :sender_id
@@ -1147,7 +1147,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     UPDATE CHAT_CONVERSATIONS
-                    SET UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                    SET UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE CONVERSATION_ID = :conversation_id
                     """,
                     {"conversation_id": conversation_id},
@@ -1170,8 +1170,8 @@ class OracleDatabaseBackend(DatabaseRepository):
             cur.execute(
                 """
                 SELECT MESSAGE_ID, CLIENT_MESSAGE_ID, CONVERSATION_ID, SENDER_ID,
-                       ENCRYPTED_PAYLOAD, ENCRYPTION_KEY_VERSION, CREATED_AT_UTC,
-                       SERVER_RECEIVED_AT_UTC, STATUS, CORRELATION_ID, PAYLOAD_SIZE_BYTES
+                       ENCRYPTED_PAYLOAD, ENCRYPTION_KEY_VERSION, SYS_EXTRACT_UTC(CREATED_AT_UTC),
+                       SYS_EXTRACT_UTC(SERVER_RECEIVED_AT_UTC), STATUS, CORRELATION_ID, PAYLOAD_SIZE_BYTES
                 FROM CHAT_MESSAGES
                 WHERE MESSAGE_ID = :message_id
                 """,
@@ -1216,23 +1216,23 @@ class OracleDatabaseBackend(DatabaseRepository):
                             STATUS = :status,
                             DELIVERED_AT_UTC = CASE
                                 WHEN tgt.DELIVERED_AT_UTC IS NULL AND :status IN ('DELIVERED', 'READ')
-                                THEN (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                                THEN (SYSTIMESTAMP AT TIME ZONE '+00:00')
                                 ELSE tgt.DELIVERED_AT_UTC
                             END,
                             READ_AT_UTC = CASE
                                 WHEN :status = 'READ'
-                                THEN (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                                THEN (SYSTIMESTAMP AT TIME ZONE '+00:00')
                                 ELSE tgt.READ_AT_UTC
                             END,
-                            UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                            UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHEN NOT MATCHED THEN
                         INSERT (MESSAGE_ID, RECIPIENT_USER_ID, STATUS, DELIVERED_AT_UTC, READ_AT_UTC)
                         VALUES (
                             :message_id,
                             :recipient_id,
                             :status,
-                            CASE WHEN :status IN ('DELIVERED', 'READ') THEN (SYSTIMESTAMP AT TIME ZONE 'UTC') ELSE NULL END,
-                            CASE WHEN :status = 'READ' THEN (SYSTIMESTAMP AT TIME ZONE 'UTC') ELSE NULL END
+                            CASE WHEN :status IN ('DELIVERED', 'READ') THEN (SYSTIMESTAMP AT TIME ZONE '+00:00') ELSE NULL END,
+                            CASE WHEN :status = 'READ' THEN (SYSTIMESTAMP AT TIME ZONE '+00:00') ELSE NULL END
                         )
                     """,
                     {
@@ -1252,7 +1252,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     SELECT MESSAGE_ID, RECIPIENT_USER_ID, STATUS,
-                           DELIVERED_AT_UTC, READ_AT_UTC, UPDATED_AT_UTC
+                           SYS_EXTRACT_UTC(DELIVERED_AT_UTC), SYS_EXTRACT_UTC(READ_AT_UTC), SYS_EXTRACT_UTC(UPDATED_AT_UTC)
                     FROM MESSAGE_DELIVERY_STATUS
                     WHERE MESSAGE_ID = :message_id AND RECIPIENT_USER_ID = :recipient_id
                     """,
@@ -1282,8 +1282,8 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     SELECT MESSAGE_ID, CLIENT_MESSAGE_ID, CONVERSATION_ID, SENDER_ID,
-                           ENCRYPTED_PAYLOAD, ENCRYPTION_KEY_VERSION, CREATED_AT_UTC,
-                           SERVER_RECEIVED_AT_UTC, STATUS, CORRELATION_ID, PAYLOAD_SIZE_BYTES
+                           ENCRYPTED_PAYLOAD, ENCRYPTION_KEY_VERSION, SYS_EXTRACT_UTC(CREATED_AT_UTC),
+                           SYS_EXTRACT_UTC(SERVER_RECEIVED_AT_UTC), STATUS, CORRELATION_ID, PAYLOAD_SIZE_BYTES
                     FROM CHAT_MESSAGES
                     WHERE CONVERSATION_ID = :conversation_id
                     ORDER BY SERVER_RECEIVED_AT_UTC ASC, CREATED_AT_UTC ASC
@@ -1356,7 +1356,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 )
                 cur.execute(
                     """
-                    SELECT SEQUENCE_NO, EVENT_ID, TIMESTAMP_UTC, SERVICE_NAME,
+                    SELECT SEQUENCE_NO, EVENT_ID, SYS_EXTRACT_UTC(TIMESTAMP_UTC), SERVICE_NAME,
                            SERVICE_INSTANCE_ID, ACTOR_ID, ACTOR_TYPE, ACTION,
                            RESOURCE_TYPE, RESOURCE_ID, SOURCE_IP, RESULT,
                            CORRELATION_ID, PREVIOUS_HASH, EVENT_HASH, METADATA_JSON
@@ -1412,7 +1412,7 @@ class OracleDatabaseBackend(DatabaseRepository):
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT SEQUENCE_NO, EVENT_ID, TIMESTAMP_UTC, SERVICE_NAME,
+                    SELECT SEQUENCE_NO, EVENT_ID, SYS_EXTRACT_UTC(TIMESTAMP_UTC), SERVICE_NAME,
                            SERVICE_INSTANCE_ID, ACTOR_ID, ACTOR_TYPE, ACTION,
                            RESOURCE_TYPE, RESOURCE_ID, SOURCE_IP, RESULT,
                            CORRELATION_ID, PREVIOUS_HASH, EVENT_HASH, METADATA_JSON
@@ -1471,7 +1471,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     SELECT KEY_VERSION, KEY_PURPOSE, ALGORITHM, KDF_ALGORITHM,
-                           STATUS, CREATED_AT_UTC, ROTATED_AT_UTC, RETIRED_AT_UTC
+                           STATUS, SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(ROTATED_AT_UTC), SYS_EXTRACT_UTC(RETIRED_AT_UTC)
                     FROM ENCRYPTION_KEY_METADATA
                     ORDER BY CREATED_AT_UTC ASC, KEY_VERSION ASC, KEY_PURPOSE ASC
                     """
@@ -1511,7 +1511,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                         """
                         UPDATE ENCRYPTION_KEY_METADATA
                         SET STATUS = :decrypt_only,
-                            ROTATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                            ROTATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                         WHERE KEY_PURPOSE = :purpose AND STATUS = :active
                         """,
                         {
@@ -1537,7 +1537,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     SELECT KEY_VERSION, KEY_PURPOSE, ALGORITHM, KDF_ALGORITHM,
-                           STATUS, CREATED_AT_UTC, ROTATED_AT_UTC, RETIRED_AT_UTC
+                           STATUS, SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(ROTATED_AT_UTC), SYS_EXTRACT_UTC(RETIRED_AT_UTC)
                     FROM ENCRYPTION_KEY_METADATA
                     WHERE KEY_VERSION = :key_version
                     ORDER BY KEY_PURPOSE ASC
@@ -1607,7 +1607,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                        ORIGINAL_FILENAME, CONTENT_TYPE, SIZE_BYTES, ENCRYPTED_SIZE_BYTES,
                        SHA256_PLAINTEXT, STORAGE_KEY, WRAPPED_DEK_CIPHERTEXT,
                        WRAPPED_DEK_NONCE, FILE_NONCE, ENCRYPTION_KEY_VERSION,
-                       STATUS, IS_DELETED, CORRELATION_ID, CREATED_AT_UTC, DELETED_AT_UTC
+                       STATUS, IS_DELETED, CORRELATION_ID, SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(DELETED_AT_UTC)
                 FROM CHAT_FILES
                 WHERE CONVERSATION_ID = :conversation_id
                   AND SENDER_ID = :sender_id
@@ -1631,7 +1631,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                        ORIGINAL_FILENAME, CONTENT_TYPE, SIZE_BYTES, ENCRYPTED_SIZE_BYTES,
                        SHA256_PLAINTEXT, STORAGE_KEY, WRAPPED_DEK_CIPHERTEXT,
                        WRAPPED_DEK_NONCE, FILE_NONCE, ENCRYPTION_KEY_VERSION,
-                       STATUS, IS_DELETED, CORRELATION_ID, CREATED_AT_UTC, DELETED_AT_UTC
+                       STATUS, IS_DELETED, CORRELATION_ID, SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(DELETED_AT_UTC)
                 FROM CHAT_FILES
                 WHERE FILE_ID = :file_id AND IS_DELETED = 0
                 """,
@@ -1713,7 +1713,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                 cur.execute(
                     """
                     UPDATE CHAT_CONVERSATIONS
-                    SET UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                    SET UPDATED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE CONVERSATION_ID = :conversation_id
                     """,
                     {"conversation_id": conversation_id},
@@ -1778,7 +1778,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                            ORIGINAL_FILENAME, CONTENT_TYPE, SIZE_BYTES, ENCRYPTED_SIZE_BYTES,
                            SHA256_PLAINTEXT, STORAGE_KEY, WRAPPED_DEK_CIPHERTEXT,
                            WRAPPED_DEK_NONCE, FILE_NONCE, ENCRYPTION_KEY_VERSION,
-                           STATUS, IS_DELETED, CORRELATION_ID, CREATED_AT_UTC, DELETED_AT_UTC
+                           STATUS, IS_DELETED, CORRELATION_ID, SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(DELETED_AT_UTC)
                     FROM CHAT_FILES
                     WHERE CONVERSATION_ID = :conversation_id AND IS_DELETED = 0
                     ORDER BY CREATED_AT_UTC DESC
@@ -1806,7 +1806,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                     UPDATE CHAT_FILES
                     SET IS_DELETED = 1,
                         STATUS = :deleted_status,
-                        DELETED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE 'UTC')
+                        DELETED_AT_UTC = (SYSTIMESTAMP AT TIME ZONE '+00:00')
                     WHERE FILE_ID = :file_id AND IS_DELETED = 0
                     """,
                     {"deleted_status": FileStatus.DELETED.value, "file_id": file_id},
@@ -1819,7 +1819,7 @@ class OracleDatabaseBackend(DatabaseRepository):
                            ORIGINAL_FILENAME, CONTENT_TYPE, SIZE_BYTES, ENCRYPTED_SIZE_BYTES,
                            SHA256_PLAINTEXT, STORAGE_KEY, WRAPPED_DEK_CIPHERTEXT,
                            WRAPPED_DEK_NONCE, FILE_NONCE, ENCRYPTION_KEY_VERSION,
-                           STATUS, IS_DELETED, CORRELATION_ID, CREATED_AT_UTC, DELETED_AT_UTC
+                           STATUS, IS_DELETED, CORRELATION_ID, SYS_EXTRACT_UTC(CREATED_AT_UTC), SYS_EXTRACT_UTC(DELETED_AT_UTC)
                     FROM CHAT_FILES
                     WHERE FILE_ID = :file_id
                     """,
