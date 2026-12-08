@@ -22,11 +22,14 @@ class AuditServiceClient(BaseInternalHttpClient, AuditGateway):
         transport: Any | None = None,
     ) -> None:
         """Inicializa cliente contra AUDIT_SERVICE_URL."""
+        import httpx
+
         super().__init__(
             service_name="AUDIT_SERVICE_P1",
             base_url=str(settings.audit_service_url),
             settings=settings,
             transport=transport,
+            timeout=httpx.Timeout(connect=1.0, read=1.5, write=1.5, pool=1.5),
         )
         self._service_instance_id = f"{socket.gethostname()}-{settings.service_name.lower()}"
         self._fail_closed = settings.audit_fail_closed
@@ -64,7 +67,7 @@ class AuditServiceClient(BaseInternalHttpClient, AuditGateway):
                 "/api/v1/audit/events",
                 json_body=payload,
                 correlation_id=correlation_id,
-                max_retries=1,
+                max_retries=0,
             )
         except ServiceBaseError as exc:
             log_structured_event(

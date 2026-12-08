@@ -385,10 +385,20 @@ class UserApplicationService:
 
     async def list_contacts(self, query: ListContactsQuery) -> list[UserContact]:
         """Lista exclusivamente los contactos del usuario autenticado."""
-        return await self._repository.list_contacts(
+        contacts = await self._repository.list_contacts(
             owner_user_id=query.owner_user_id,
             correlation_id=query.correlation_id,
         )
+        for contact in contacts:
+            if not contact.contact_username or not contact.contact_display_name:
+                profile = await self._repository.get_user_by_id(
+                    user_id=contact.contact_user_id,
+                    correlation_id=query.correlation_id,
+                )
+                if profile is not None:
+                    contact.contact_username = profile.username
+                    contact.contact_display_name = profile.display_name
+        return contacts
 
     async def block_user(self, command: BlockUserCommand) -> UserBlock:
         """Bloquea a otro usuario y limpia relacion de contacto previa del bloqueador."""

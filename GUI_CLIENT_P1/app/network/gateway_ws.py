@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
+import inspect
 import json
 import logging
 import queue
@@ -121,8 +123,10 @@ class GatewayWebSocketClient:
             headers.update(actor_headers)
             if token and not actor_headers:
                 headers["Authorization"] = f"Bearer {token}"
+            params = inspect.signature(websockets.connect).parameters
+            headers_kwarg = "additional_headers" if "additional_headers" in params else "extra_headers"
             connect_kwargs: dict[str, Any] = {
-                "additional_headers": headers,
+                headers_kwarg: headers,
                 "ping_interval": self._heartbeat,
                 "open_timeout": 8.0,
             }
@@ -205,6 +209,11 @@ class GatewayWebSocketClient:
         if not isinstance(payload, dict):
             return
         event_type = str(payload.get("type") or payload.get("event") or "ws.event")
+        if event_type == "ping":
+            self.send_frame({"type": "pong", "timestamp_utc": datetime.now(UTC).isoformat()})
+            return
+        if event_type in {"pong", "connected"}:
+            return
         self._event_queue.put(UIEvent(event_type=event_type, payload=payload))
 
     def _emit_status(self, status_text: str) -> None:

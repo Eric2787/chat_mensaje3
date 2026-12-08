@@ -69,20 +69,20 @@ class Settings(BaseSettings):
     server_ssl_cert_path: Path | None = Field(default=None)
     server_ssl_key_path: Path | None = Field(default=None)
 
-    http_connect_timeout_seconds: float = Field(default=3.0, gt=0.1, le=60.0)
-    http_read_timeout_seconds: float = Field(default=8.0, gt=0.1, le=120.0)
-    http_write_timeout_seconds: float = Field(default=5.0, gt=0.1, le=120.0)
-    http_pool_timeout_seconds: float = Field(default=5.0, gt=0.1, le=60.0)
+    http_connect_timeout_seconds: float = Field(default=5.0, gt=0.1, le=60.0)
+    http_read_timeout_seconds: float = Field(default=15.0, gt=0.1, le=120.0)
+    http_write_timeout_seconds: float = Field(default=10.0, gt=0.1, le=120.0)
+    http_pool_timeout_seconds: float = Field(default=10.0, gt=0.1, le=60.0)
 
-    circuit_breaker_failure_threshold: int = Field(default=5, ge=1, le=100)
-    circuit_breaker_recovery_seconds: float = Field(default=30.0, ge=1.0, le=600.0)
+    circuit_breaker_failure_threshold: int = Field(default=8, ge=1, le=100)
+    circuit_breaker_recovery_seconds: float = Field(default=15.0, ge=1.0, le=600.0)
     circuit_breaker_half_open_max_calls: int = Field(default=2, ge=1, le=20)
 
     max_message_size_bytes: int = Field(default=16384, ge=64, le=65536)
     default_conversation_retention_days: int = Field(default=365, ge=1, le=3650)
     idempotency_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
     ws_heartbeat_interval_seconds: float = Field(default=20.0, ge=5.0, le=120.0)
-    ws_idle_timeout_seconds: float = Field(default=90.0, ge=10.0, le=600.0)
+    ws_idle_timeout_seconds: float = Field(default=180.0, ge=10.0, le=600.0)
     ws_max_connections_per_user: int = Field(default=5, ge=1, le=50)
     audit_fail_closed: bool = Field(default=False)
 

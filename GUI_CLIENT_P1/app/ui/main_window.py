@@ -163,6 +163,16 @@ class MainWindow(tk.Tk):
             self._chat_frame.update_messages(payload["conversation_id"], payload["messages"])
         elif et == "message.sent":
             self._chat_frame.append_or_update_message(payload["message"])
+        elif et == "message.created":
+            inner = payload.get("payload") if isinstance(payload.get("payload"), dict) else payload
+            conv_id = str(inner.get("conversation_id") or "")
+            msg_id = str(inner.get("message_id") or "")
+            sender_id = str(inner.get("sender_id") or "")
+            if conv_id:
+                self._controller.submit_load_messages(conv_id)
+            if msg_id and (self._controller.session is None or sender_id != self._controller.session.user_id):
+                self._controller.submit_acknowledge(message_id=msg_id, status="DELIVERED")
+            self._notif_lbl.configure(text="Nuevo mensaje recibido")
         elif et in {"message.new", "chat.message"}:
             msg_data = payload.get("message", payload)
             if isinstance(msg_data, dict):
@@ -187,7 +197,8 @@ class MainWindow(tk.Tk):
                         status="DELIVERED",
                     )
         elif et in {"message.delivered", "message.read"}:
-            msg_id = str(payload.get("message_id") or "")
+            inner = payload.get("payload") if isinstance(payload.get("payload"), dict) else payload
+            msg_id = str(inner.get("message_id") or "")
             new_status = "READ" if et == "message.read" else "DELIVERED"
             if msg_id:
                 self._chat_frame.update_message_status(msg_id, new_status)

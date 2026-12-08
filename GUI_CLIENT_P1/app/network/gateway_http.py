@@ -322,7 +322,10 @@ class GatewayHttpClient:
             authenticated=True,
         )
         msg = data.get("message") if isinstance(data.get("message"), dict) else data
-        return self._parse_message(msg)
+        parsed = self._parse_message(msg)
+        if not parsed.body:
+            parsed.body = body
+        return parsed
 
     def acknowledge_delivery(self, message_id: str, status: str) -> None:
         """Envia confirmacion de entrega o lectura al Gateway."""

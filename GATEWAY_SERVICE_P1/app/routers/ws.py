@@ -3,18 +3,26 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import inspect
 import logging
 import uuid
 
 import websockets
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from websockets.exceptions import WebSocketException
+from websockets.exceptions import ConnectionClosed, ConnectionClosedOK, WebSocketException
 
 from app.exceptions import GatewayError
 from app.logging_config import log_event
 from app.security.jwt_validator import AuthenticatedPrincipal
 
 router = APIRouter(tags=["websocket"])
+
+
+def _headers_kwarg_name() -> str:
+    """Devuelve 'additional_headers' o 'extra_headers' segun version de websockets."""
+    params = inspect.signature(websockets.connect).parameters
+    return "additional_headers" if "additional_headers" in params else "extra_headers"
 
 
 def _resolve_ws_principal(websocket: WebSocket) -> AuthenticatedPrincipal:
@@ -105,7 +113,7 @@ async def websocket_chat_relay(websocket: WebSocket) -> None:
         "X-Forwarded-For": source_ip,
     }
     connect_kwargs: dict[str, object] = {
-        "additional_headers": upstream_headers,
+        _headers_kwarg_name(): upstream_headers,
         "open_timeout": settings.HTTP_TIMEOUT_SECONDS,
         "ping_interval": settings.WS_HEARTBEAT_SECONDS,
         "max_size": settings.WS_MAX_MESSAGE_BYTES,
@@ -151,9 +159,10 @@ async def websocket_chat_relay(websocket: WebSocket) -> None:
             done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in pending:
                 task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
             for task in done:
                 exc = task.exception()
-                if exc is not None and not isinstance(exc, WebSocketDisconnect):
+                if exc is not None and not isinstance(exc, (WebSocketDisconnect, ConnectionClosedOK)):
                     raise exc
     except WebSocketDisconnect:
         log_event(
@@ -169,6 +178,52 @@ async def websocket_chat_relay(websocket: WebSocket) -> None:
             source_ip=source_ip,
             correlation_id=correlation_id,
         )
+    except ConnectionClosed as exc:
+        close_code = exc.rcvd.code if exc.rcvd else 1006
+        close_reason = (exc.rcvd.reason if exc.rcvd else "") or ""
+        if isinstance(exc, ConnectionClosedOK) or close_code in {1000, 1001, 4008, 4401, 4403}:
+            log_event(
+                logger,
+                logging.INFO,
+                "gateway_ws_upstream_closed",
+                f"Backend WebSocket cerro sesion (code={close_code})",
+                method="WS",
+                path="/ws/chat",
+                status_code=200,
+                result="closed",
+                actor_id=principal.actor_id,
+                source_ip=source_ip,
+                correlation_id=correlation_id,
+                extra_fields={"close_code": close_code, "close_reason": close_reason[:120]},
+            )
+            with contextlib.suppress(Exception):
+                await websocket.close(
+                    code=1000 if close_code in {1000, 1001} else close_code,
+                    reason=close_reason[:120] or "Upstream closed",
+                )
+        else:
+            new_state = await breaker.record_failure()
+            metrics.set_circuit_breaker_state("MESSAGE_SERVICE_P1", int(new_state))
+            log_event(
+                logger,
+                logging.ERROR,
+                "gateway_ws_upstream_error",
+                f"Error de relay WebSocket hacia backend: {type(exc).__name__} (code={close_code})",
+                method="WS",
+                path="/ws/chat",
+                status_code=502,
+                result="error",
+                actor_id=principal.actor_id,
+                source_ip=source_ip,
+                correlation_id=correlation_id,
+                extra_fields={
+                    "close_code": close_code,
+                    "close_reason": close_reason[:120],
+                    "target_url": settings.MESSAGE_WS_URL,
+                },
+            )
+            with contextlib.suppress(Exception):
+                await websocket.close(code=1011, reason="Upstream relay error")
     except (OSError, TimeoutError, WebSocketException) as exc:
         new_state = await breaker.record_failure()
         metrics.set_circuit_breaker_state("MESSAGE_SERVICE_P1", int(new_state))
@@ -176,7 +231,7 @@ async def websocket_chat_relay(websocket: WebSocket) -> None:
             logger,
             logging.ERROR,
             "gateway_ws_upstream_error",
-            f"Error de relay WebSocket hacia backend: {type(exc).__name__}",
+            f"Error de relay WebSocket hacia backend: {type(exc).__name__}: {str(exc)[:160]}",
             method="WS",
             path="/ws/chat",
             status_code=502,
@@ -184,7 +239,9 @@ async def websocket_chat_relay(websocket: WebSocket) -> None:
             actor_id=principal.actor_id,
             source_ip=source_ip,
             correlation_id=correlation_id,
+            extra_fields={"error_detail": str(exc)[:200], "target_url": settings.MESSAGE_WS_URL},
         )
-        await websocket.close(code=1011, reason="Upstream relay error")
+        with contextlib.suppress(Exception):
+            await websocket.close(code=1011, reason="Upstream relay error")
     finally:
         metrics.increment_ws_connections(-1)

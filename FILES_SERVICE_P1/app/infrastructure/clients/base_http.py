@@ -49,6 +49,7 @@ class BaseInternalHttpClient:
         base_url: str,
         settings: Settings,
         transport: Any | None = None,
+        timeout: Any | None = None,
     ) -> None:
         """Configura AsyncClient HTTPX, timeouts y disyuntor de fallos."""
         import httpx
@@ -64,7 +65,7 @@ class BaseInternalHttpClient:
             half_open_max_calls=settings.circuit_breaker_half_open_max_calls,
         )
 
-        timeout = httpx.Timeout(
+        effective_timeout = timeout or httpx.Timeout(
             connect=settings.http_connect_timeout_seconds,
             read=settings.http_read_timeout_seconds,
             write=settings.http_write_timeout_seconds,
@@ -73,7 +74,7 @@ class BaseInternalHttpClient:
 
         client_kwargs: dict[str, Any] = {
             "base_url": base_url.rstrip("/"),
-            "timeout": timeout,
+            "timeout": effective_timeout,
             "verify": build_tls_context(settings),
         }
         if transport is not None:
