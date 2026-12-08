@@ -63,6 +63,7 @@ def get_current_principal(
     authorization: str | None = Header(default=None, alias="Authorization"),
     x_actor_id: str | None = Header(default=None, alias="X-Actor-ID"),
     x_actor_role: str = Header(default="USER", alias="X-Actor-Role"),
+    x_session_id: str = Header(default="direct-session", alias="X-Session-ID"),
     verifier: RS256JwtVerifier | None = Depends(get_jwt_verifier),
 ) -> AuthenticatedPrincipal:
     """Extrae identidad via Bearer JWT (si esta activo) o cabeceras confiables del Gateway."""
@@ -74,15 +75,26 @@ def get_current_principal(
         request.state.actor_id = principal.user_id
         return principal
 
-    actor_id = (x_actor_id or "").strip()
+    actor_id = (x_actor_id or "").strip() if isinstance(x_actor_id, str) else ""
     if not actor_id:
         raise TokenInvalidError("Cabecera X-Actor-ID requerida.")
+    raw_role = x_actor_role if isinstance(x_actor_role, str) else "USER"
     try:
-        role_val = Role(x_actor_role.strip().upper())
+        role_val = Role(raw_role.strip().upper())
     except ValueError:
         role_val = Role.USER
+    session_id = (
+        (x_session_id.strip() or "direct-session")
+        if isinstance(x_session_id, str)
+        else "direct-session"
+    )
     request.state.actor_id = actor_id
-    return AuthenticatedPrincipal(user_id=actor_id, role=role_val, session_id="direct-session")
+    return AuthenticatedPrincipal(
+        user_id=actor_id,
+        role=role_val,
+        session_id=session_id,
+        jti="tokenless",
+    )
 
 
 def get_user_or_service_caller(
@@ -90,6 +102,7 @@ def get_user_or_service_caller(
     authorization: str | None = Header(default=None, alias="Authorization"),
     x_actor_id: str | None = Header(default=None, alias="X-Actor-ID"),
     x_actor_role: str = Header(default="USER", alias="X-Actor-Role"),
+    x_session_id: str = Header(default="direct-session", alias="X-Session-ID"),
     x_source_service: str | None = Header(default=None, alias="X-Source-Service"),
     x_service_token: str | None = Header(default=None, alias="X-Service-Token"),
     verifier: RS256JwtVerifier | None = Depends(get_jwt_verifier),
@@ -121,6 +134,7 @@ def get_user_or_service_caller(
         authorization=authorization,
         x_actor_id=x_actor_id,
         x_actor_role=x_actor_role,
+        x_session_id=x_session_id,
         verifier=verifier,
     )
     return CallerContext(
