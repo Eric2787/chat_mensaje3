@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import httpx
 
 from app.domain.exceptions import UpstreamServiceUnavailableError
@@ -37,15 +39,28 @@ class EncryptionServiceClient(BaseInternalHttpClient):
     ) -> str:
         """Descifra un mensaje usando el AAD canonico conversation_id|sender_id|key_version|message_payload."""
         aad = build_message_aad(conversation_id, sender_id, encryption_key_version)
+        try:
+            envelope = json.loads(encrypted_payload)
+        except ValueError:
+            envelope = {}
+        if isinstance(envelope, dict) and envelope.get("ciphertext_b64") and envelope.get("nonce_b64"):
+            ciphertext_b64 = str(envelope["ciphertext_b64"])
+            nonce_b64 = str(envelope["nonce_b64"])
+        else:
+            ciphertext_b64 = encrypted_payload
+            nonce_b64 = ""
+
         _, data = await self.request_json(
             "POST",
             "/internal/v1/encryption/decrypt",
             json_body={
-                "encrypted_payload": encrypted_payload,
-                "encryption_key_version": encryption_key_version,
+                "ciphertext_b64": ciphertext_b64,
+                "nonce_b64": nonce_b64,
                 "key_version": encryption_key_version,
-                "aad": aad,
-                "key_purpose": "message_payload",
+                "purpose": "message_payload",
+                "conversation_id": conversation_id,
+                "sender_id": sender_id,
+                "aad_context": {"aad": aad},
             },
             correlation_id=correlation_id,
             max_retries=1,

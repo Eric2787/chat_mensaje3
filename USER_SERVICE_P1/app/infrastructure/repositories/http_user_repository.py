@@ -75,7 +75,7 @@ class HttpUserRepository(UserRepository):
         """Crea un perfil en CHAT_USERS."""
         response = await self._client.request(
             "POST",
-            "/api/v1/internal/db/users",
+            "/internal/v1/db/users",
             correlation_id=correlation_id,
             json_body={
                 "user_id": user_id,
@@ -106,7 +106,7 @@ class HttpUserRepository(UserRepository):
         """Consulta perfil por user_id."""
         response = await self._client.request(
             "GET",
-            f"/api/v1/internal/db/users/{user_id}",
+            f"/internal/v1/db/users/{user_id}",
             correlation_id=correlation_id,
         )
         if response.status_code == 404:
@@ -129,7 +129,7 @@ class HttpUserRepository(UserRepository):
         """Actualiza campos del perfil de usuario."""
         response = await self._client.request(
             "PATCH",
-            f"/api/v1/internal/db/users/{user_id}",
+            f"/internal/v1/db/users/{user_id}",
             correlation_id=correlation_id,
             json_body=fields,
         )
@@ -154,9 +154,9 @@ class HttpUserRepository(UserRepository):
         """Busca usuarios activos y buscables."""
         response = await self._client.request(
             "GET",
-            "/api/v1/internal/db/users/search",
+            "/internal/v1/db/users/search",
             correlation_id=correlation_id,
-            params={"query": query, "limit": limit, "offset": offset},
+            params={"q": query, "limit": limit, "offset": offset},
         )
         if response.status_code >= 400:
             raise UserDomainError(
@@ -164,7 +164,8 @@ class HttpUserRepository(UserRepository):
                 code="USER_SEARCH_FAILED",
                 status_code=response.status_code,
             )
-        items = response.json().get("items", [])
+        payload = response.json()
+        items = payload if isinstance(payload, list) else payload.get("items", [])
         return [self._to_profile(item) for item in items]
 
     async def add_contact(
@@ -178,9 +179,13 @@ class HttpUserRepository(UserRepository):
         """Agrega un contacto al usuario."""
         response = await self._client.request(
             "POST",
-            f"/api/v1/internal/db/users/{owner_user_id}/contacts",
+            "/internal/v1/db/contacts",
             correlation_id=correlation_id,
-            json_body={"contact_user_id": contact_user_id, "alias_name": alias_name},
+            json_body={
+                "owner_user_id": owner_user_id,
+                "contact_user_id": contact_user_id,
+                "alias_name": alias_name,
+            },
         )
         if response.status_code == 409:
             raise ContactAlreadyExistsError("El usuario ya se encuentra en sus contactos.")
@@ -204,7 +209,7 @@ class HttpUserRepository(UserRepository):
         """Elimina un contacto del usuario."""
         response = await self._client.request(
             "DELETE",
-            f"/api/v1/internal/db/users/{owner_user_id}/contacts/{contact_user_id}",
+            f"/internal/v1/db/contacts/{owner_user_id}/{contact_user_id}",
             correlation_id=correlation_id,
         )
         if response.status_code == 404:
@@ -226,7 +231,7 @@ class HttpUserRepository(UserRepository):
         """Lista contactos del usuario."""
         response = await self._client.request(
             "GET",
-            f"/api/v1/internal/db/users/{owner_user_id}/contacts",
+            f"/internal/v1/db/contacts/{owner_user_id}",
             correlation_id=correlation_id,
         )
         if response.status_code >= 400:
@@ -235,7 +240,9 @@ class HttpUserRepository(UserRepository):
                 code="CONTACT_LIST_FAILED",
                 status_code=response.status_code,
             )
-        return [self._to_contact(item) for item in response.json().get("items", [])]
+        payload = response.json()
+        items = payload if isinstance(payload, list) else payload.get("items", [])
+        return [self._to_contact(item) for item in items]
 
     async def is_contact(
         self,
@@ -245,20 +252,11 @@ class HttpUserRepository(UserRepository):
         correlation_id: str,
     ) -> bool:
         """Verifica si contact_user_id pertenece a los contactos de owner_user_id."""
-        response = await self._client.request(
-            "GET",
-            f"/api/v1/internal/db/users/{owner_user_id}/contacts/{contact_user_id}",
+        contacts = await self.list_contacts(
+            owner_user_id=owner_user_id,
             correlation_id=correlation_id,
         )
-        if response.status_code == 404:
-            return False
-        if response.status_code >= 400:
-            raise UserDomainError(
-                "Error verificando relacion de contacto.",
-                code="CONTACT_CHECK_FAILED",
-                status_code=response.status_code,
-            )
-        return True
+        return any(item.contact_user_id == contact_user_id for item in contacts)
 
     async def block_user(
         self,
@@ -271,9 +269,13 @@ class HttpUserRepository(UserRepository):
         """Registra bloqueo hacia otro usuario."""
         response = await self._client.request(
             "POST",
-            f"/api/v1/internal/db/users/{blocker_user_id}/blocks",
+            "/internal/v1/db/blocks",
             correlation_id=correlation_id,
-            json_body={"blocked_user_id": blocked_user_id, "reason": reason},
+            json_body={
+                "blocker_user_id": blocker_user_id,
+                "blocked_user_id": blocked_user_id,
+                "reason": reason,
+            },
         )
         if response.status_code == 404:
             raise UserNotFoundError("El usuario a bloquear no existe.")
@@ -295,7 +297,7 @@ class HttpUserRepository(UserRepository):
         """Elimina bloqueo hacia otro usuario."""
         response = await self._client.request(
             "DELETE",
-            f"/api/v1/internal/db/users/{blocker_user_id}/blocks/{blocked_user_id}",
+            f"/internal/v1/db/blocks/{blocker_user_id}/{blocked_user_id}",
             correlation_id=correlation_id,
         )
         if response.status_code == 404:
@@ -318,7 +320,7 @@ class HttpUserRepository(UserRepository):
         """Comprueba si existe bloqueo en cualquier sentido entre dos usuarios."""
         response = await self._client.request(
             "GET",
-            f"/api/v1/internal/db/users/{user_a_id}/blocks/check/{user_b_id}",
+            f"/internal/v1/db/blocks/check/{user_a_id}/{user_b_id}",
             correlation_id=correlation_id,
         )
         if response.status_code >= 400:
@@ -327,7 +329,8 @@ class HttpUserRepository(UserRepository):
                 code="BLOCK_CHECK_FAILED",
                 status_code=response.status_code,
             )
-        return bool(response.json().get("blocked", False))
+        payload = response.json()
+        return bool(payload.get("is_blocked", payload.get("blocked", False)))
 
     async def list_blocked_user_ids(
         self,
@@ -335,10 +338,10 @@ class HttpUserRepository(UserRepository):
         user_id: str,
         correlation_id: str,
     ) -> set[str]:
-        """Obtiene conjunto de IDs con bloqueo bidireccional respecto al usuario."""
+        """Obtiene conjunto de IDs bloqueados por el usuario."""
         response = await self._client.request(
             "GET",
-            f"/api/v1/internal/db/users/{user_id}/blocks",
+            f"/internal/v1/db/blocks/{user_id}",
             correlation_id=correlation_id,
         )
         if response.status_code >= 400:
@@ -347,14 +350,21 @@ class HttpUserRepository(UserRepository):
                 code="BLOCK_LIST_FAILED",
                 status_code=response.status_code,
             )
-        return {str(uid) for uid in response.json().get("user_ids", [])}
+        payload = response.json()
+        if isinstance(payload, list):
+            return {
+                str(item["blocked_user_id"])
+                for item in payload
+                if isinstance(item, dict) and item.get("blocked_user_id")
+            }
+        return {str(uid) for uid in payload.get("user_ids", [])}
 
     async def health_check(self, *, correlation_id: str) -> bool:
         """Consulta disponibilidad de DATABASE_SERVICE_P1."""
         try:
             response = await self._client.request(
                 "GET",
-                "/api/v1/internal/db/health",
+                "/health/ready",
                 correlation_id=correlation_id,
             )
             return response.status_code == 200

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 
 import httpx
@@ -38,19 +39,39 @@ class EncryptionServiceClient(BaseInternalHttpClient):
 
         status_code, data = await self.request_json(
             "GET",
-            "/internal/v1/encryption/keys/active",
-            params={"key_purpose": "message_payload"},
+            "/internal/v1/encryption/keys",
             correlation_id=correlation_id,
             max_retries=1,
         )
-        if status_code == 200 and data.get("key_version"):
-            self._cached_key_version = str(data["key_version"])
-            self._cache_expires_at = now + 60.0
-            return self._cached_key_version
+        if status_code == 200:
+            items = data.get("items") or []
+            for item in items:
+                if (
+                    isinstance(item, dict)
+                    and item.get("key_purpose") == "message_payload"
+                    and item.get("status") == "ACTIVE"
+                    and item.get("key_version")
+                ):
+                    self._cached_key_version = str(item["key_version"])
+                    self._cache_expires_at = now + 60.0
+                    return self._cached_key_version
 
         self._cached_key_version = "v1"
         self._cache_expires_at = now + 30.0
         return self._cached_key_version
+
+    @staticmethod
+    def _extract_encrypted_payload(data: dict[str, object]) -> str:
+        """Serializa ciphertext_b64 y nonce_b64 o conserva encrypted_payload directo."""
+        if data.get("ciphertext_b64") and data.get("nonce_b64"):
+            return json.dumps(
+                {
+                    "ciphertext_b64": str(data["ciphertext_b64"]),
+                    "nonce_b64": str(data["nonce_b64"]),
+                },
+                separators=(",", ":"),
+            )
+        return str(data.get("encrypted_payload") or data.get("ciphertext") or "")
 
     async def encrypt_message_payload(
         self,
@@ -68,8 +89,10 @@ class EncryptionServiceClient(BaseInternalHttpClient):
             "/internal/v1/encryption/encrypt",
             json_body={
                 "plaintext": plaintext,
-                "aad": aad,
-                "key_purpose": "message_payload",
+                "purpose": "message_payload",
+                "conversation_id": conversation_id,
+                "sender_id": sender_id,
+                "aad_context": {"aad": aad},
                 "key_version": key_version,
             },
             correlation_id=correlation_id,
@@ -77,7 +100,7 @@ class EncryptionServiceClient(BaseInternalHttpClient):
         )
 
         returned_version = str(data.get("encryption_key_version") or data.get("key_version") or "")
-        encrypted_payload = str(data.get("encrypted_payload") or data.get("ciphertext") or "")
+        encrypted_payload = self._extract_encrypted_payload(data)
         if not encrypted_payload or not returned_version:
             raise UpstreamServiceUnavailableError(
                 service_name="ENCRYPTION_SERVICE_P1",
@@ -96,14 +119,16 @@ class EncryptionServiceClient(BaseInternalHttpClient):
                 "/internal/v1/encryption/encrypt",
                 json_body={
                     "plaintext": plaintext,
-                    "aad": realigned_aad,
-                    "key_purpose": "message_payload",
+                    "purpose": "message_payload",
+                    "conversation_id": conversation_id,
+                    "sender_id": sender_id,
+                    "aad_context": {"aad": realigned_aad},
                     "key_version": returned_version,
                 },
                 correlation_id=correlation_id,
                 max_retries=0,
             )
-            encrypted_payload = str(data.get("encrypted_payload") or data.get("ciphertext") or "")
+            encrypted_payload = self._extract_encrypted_payload(data)
             returned_version = str(
                 data.get("encryption_key_version") or data.get("key_version") or returned_version
             )

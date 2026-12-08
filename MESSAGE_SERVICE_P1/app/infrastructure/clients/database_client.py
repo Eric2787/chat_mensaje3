@@ -51,11 +51,12 @@ class DatabaseServiceClient(BaseInternalHttpClient):
         """Lista conversaciones en las que el usuario es participante activo."""
         _, data = await self.request_json(
             "GET",
-            "/internal/v1/db/conversations",
-            params={"user_id": user_id, "limit": limit, "offset": offset},
+            f"/internal/v1/db/conversations/for-user/{user_id}",
             correlation_id=correlation_id,
             max_retries=1,
         )
+        if "items" in data and isinstance(data["items"], list):
+            data["items"] = data["items"][offset : offset + limit]
         return data
 
     async def get_conversation(
@@ -83,8 +84,7 @@ class DatabaseServiceClient(BaseInternalHttpClient):
         """Consulta si existe bloqueo activo en cualquiera de las direcciones."""
         _, data = await self.request_json(
             "GET",
-            "/internal/v1/db/blocks/check",
-            params={"user_a": sender_id, "user_b": recipient_id},
+            f"/internal/v1/db/blocks/check/{sender_id}/{recipient_id}",
             correlation_id=correlation_id,
             max_retries=1,
         )
@@ -97,21 +97,8 @@ class DatabaseServiceClient(BaseInternalHttpClient):
         client_message_id: str,
         correlation_id: str,
     ) -> dict[str, Any] | None:
-        """Busca mensaje existente por clave unica de idempotencia."""
-        status_code, data = await self.request_json(
-            "GET",
-            "/internal/v1/db/messages/idempotency",
-            params={
-                "conversation_id": conversation_id,
-                "sender_id": sender_id,
-                "client_message_id": client_message_id,
-            },
-            correlation_id=correlation_id,
-            max_retries=1,
-        )
-        if status_code == 404 or not data.get("message_id"):
-            return None
-        return data
+        """La idempotencia se resuelve atomicamente en POST /internal/v1/db/messages."""
+        return None
 
     async def create_message(
         self,
@@ -152,7 +139,7 @@ class DatabaseServiceClient(BaseInternalHttpClient):
         """Registra estado DELIVERED o READ para un destinatario."""
         _, data = await self.request_json(
             "POST",
-            f"/internal/v1/db/messages/{message_id}/delivery-status",
+            f"/internal/v1/db/messages/{message_id}/status",
             json_body=payload,
             correlation_id=correlation_id,
             max_retries=1,

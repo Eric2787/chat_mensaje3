@@ -36,11 +36,12 @@ class DatabaseServiceClient(BaseInternalHttpClient):
         """Obtiene conversaciones en las que participa el usuario."""
         _, data = await self.request_json(
             "GET",
-            "/internal/v1/db/conversations",
-            params={"user_id": user_id, "limit": limit, "offset": offset},
+            f"/internal/v1/db/conversations/for-user/{user_id}",
             correlation_id=correlation_id,
             max_retries=1,
         )
+        if "items" in data and isinstance(data["items"], list):
+            data["items"] = data["items"][offset : offset + limit]
         return data
 
     async def get_conversation(
@@ -82,8 +83,8 @@ class DatabaseServiceClient(BaseInternalHttpClient):
 
         _, data = await self.request_json(
             "GET",
-            f"/internal/v1/db/conversations/{conversation_id}/messages",
-            params=params,
+            f"/internal/v1/db/history/conversations/{conversation_id}/messages",
+            params={"limit": limit, "offset": 0},
             correlation_id=correlation_id,
             max_retries=1,
         )

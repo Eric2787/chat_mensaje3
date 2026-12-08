@@ -32,7 +32,7 @@ class HttpAuthRepository(AuthRepository):
         return UserCredentials(
             user_id=str(data["user_id"]),
             username=str(data["username"]),
-            email=str(data["email"]),
+            email=str(data.get("email") or ""),
             display_name=str(data.get("display_name") or data["username"]),
             password_hash=str(data["password_hash"]),
             role=Role(str(data["role_name"])),
@@ -94,29 +94,53 @@ class HttpAuthRepository(AuthRepository):
         role: Role,
         correlation_id: str,
     ) -> UserCredentials:
-        """Crea usuario y credenciales mediante POST /api/v1/internal/db/auth/register."""
-        response = await self._client.request(
+        """Crea usuario en /internal/v1/db/users y credenciales en /internal/v1/db/auth/credentials."""
+        user_resp = await self._client.request(
             "POST",
-            "/api/v1/internal/db/auth/register",
+            "/internal/v1/db/users",
             correlation_id=correlation_id,
             json_body={
                 "user_id": user_id,
                 "username": username,
                 "display_name": display_name,
                 "email": email,
-                "password_hash": password_hash,
-                "role_name": role.value,
+                "privacy_searchable": True,
+                "privacy_show_status": True,
             },
         )
-        if response.status_code == 409:
+        if user_resp.status_code == 409:
             raise UserAlreadyExistsError("El nombre de usuario o correo ya se encuentra registrado.")
-        if response.status_code >= 400:
+        if user_resp.status_code >= 400:
             raise AuthDomainError(
                 "No fue posible registrar el usuario.",
                 code="REGISTRATION_FAILED",
-                status_code=response.status_code,
+                status_code=user_resp.status_code,
             )
-        return self._to_credentials(response.json())
+
+        cred_resp = await self._client.request(
+            "POST",
+            "/internal/v1/db/auth/credentials",
+            correlation_id=correlation_id,
+            json_body={
+                "user_id": user_id,
+                "password_hash": password_hash,
+                "role_name": role.value,
+                "is_enabled": True,
+            },
+        )
+        if cred_resp.status_code == 409:
+            raise UserAlreadyExistsError("El nombre de usuario o correo ya se encuentra registrado.")
+        if cred_resp.status_code >= 400:
+            raise AuthDomainError(
+                "No fue posible registrar el usuario.",
+                code="REGISTRATION_FAILED",
+                status_code=cred_resp.status_code,
+            )
+
+        merged = dict(cred_resp.json())
+        merged.setdefault("email", email)
+        merged.setdefault("display_name", display_name)
+        return self._to_credentials(merged)
 
     async def get_credentials_by_username(
         self,
@@ -127,7 +151,7 @@ class HttpAuthRepository(AuthRepository):
         """Consulta credenciales por username."""
         response = await self._client.request(
             "GET",
-            f"/api/v1/internal/db/auth/credentials/by-username/{username}",
+            f"/internal/v1/db/auth/credentials/by-username/{username}",
             correlation_id=correlation_id,
         )
         if response.status_code == 404:
@@ -149,7 +173,7 @@ class HttpAuthRepository(AuthRepository):
         """Consulta credenciales por user_id."""
         response = await self._client.request(
             "GET",
-            f"/api/v1/internal/db/auth/credentials/{user_id}",
+            f"/internal/v1/db/auth/credentials/{user_id}",
             correlation_id=correlation_id,
         )
         if response.status_code == 404:
@@ -173,7 +197,7 @@ class HttpAuthRepository(AuthRepository):
         """Actualiza contador de intentos fallidos y bloqueo."""
         response = await self._client.request(
             "PATCH",
-            f"/api/v1/internal/db/auth/credentials/{user_id}/login-state",
+            f"/internal/v1/db/auth/credentials/{user_id}/login-state",
             correlation_id=correlation_id,
             json_body={
                 "failed_attempts": failed_attempts,
@@ -198,7 +222,7 @@ class HttpAuthRepository(AuthRepository):
         """Actualiza hash de contrasena del usuario."""
         response = await self._client.request(
             "PATCH",
-            f"/api/v1/internal/db/auth/credentials/{user_id}/password",
+            f"/internal/v1/db/auth/credentials/{user_id}/password",
             correlation_id=correlation_id,
             json_body={
                 "password_hash": password_hash,
@@ -221,7 +245,7 @@ class HttpAuthRepository(AuthRepository):
         """Crea sesion en DATABASE_SERVICE_P1."""
         response = await self._client.request(
             "POST",
-            "/api/v1/internal/db/auth/sessions",
+            "/internal/v1/db/auth/sessions",
             correlation_id=correlation_id,
             json_body={
                 "session_id": session.session_id,
@@ -253,7 +277,7 @@ class HttpAuthRepository(AuthRepository):
         """Obtiene una sesion por ID."""
         response = await self._client.request(
             "GET",
-            f"/api/v1/internal/db/auth/sessions/{session_id}",
+            f"/internal/v1/db/auth/sessions/{session_id}",
             correlation_id=correlation_id,
         )
         if response.status_code == 404:
@@ -276,7 +300,7 @@ class HttpAuthRepository(AuthRepository):
         """Revoca una sesion y sus refresh tokens asociados."""
         response = await self._client.request(
             "POST",
-            f"/api/v1/internal/db/auth/sessions/{session_id}/revoke",
+            f"/internal/v1/db/auth/sessions/{session_id}/revoke",
             correlation_id=correlation_id,
             json_body={"reason": reason},
             idempotent_override=True,
@@ -298,7 +322,7 @@ class HttpAuthRepository(AuthRepository):
         """Revoca todas las sesiones del usuario."""
         response = await self._client.request(
             "POST",
-            f"/api/v1/internal/db/auth/users/{user_id}/revoke-all-sessions",
+            f"/internal/v1/db/auth/sessions/revoke-all/{user_id}",
             correlation_id=correlation_id,
             json_body={"reason": reason},
             idempotent_override=True,
@@ -309,7 +333,8 @@ class HttpAuthRepository(AuthRepository):
                 code="REVOKE_ALL_FAILED",
                 status_code=response.status_code,
             )
-        return int(response.json().get("revoked_count", 0))
+        payload = response.json()
+        return int(payload.get("affected_count", payload.get("revoked_count", 0)))
 
     async def create_refresh_token(
         self,
@@ -320,7 +345,7 @@ class HttpAuthRepository(AuthRepository):
         """Almacena un nuevo refresh token (hash SHA-256)."""
         response = await self._client.request(
             "POST",
-            "/api/v1/internal/db/auth/refresh-tokens",
+            "/internal/v1/db/auth/refresh-tokens",
             correlation_id=correlation_id,
             json_body={
                 "token_id": token.token_id,
@@ -353,7 +378,7 @@ class HttpAuthRepository(AuthRepository):
         """Busca un refresh token por hash SHA-256."""
         response = await self._client.request(
             "GET",
-            f"/api/v1/internal/db/auth/refresh-tokens/by-hash/{token_hash_sha256}",
+            f"/internal/v1/db/auth/refresh-tokens/by-hash/{token_hash_sha256}",
             correlation_id=correlation_id,
         )
         if response.status_code == 404:
@@ -376,7 +401,7 @@ class HttpAuthRepository(AuthRepository):
         """Marca el refresh token como usado."""
         response = await self._client.request(
             "POST",
-            f"/api/v1/internal/db/auth/refresh-tokens/{token_id}/mark-used",
+            f"/internal/v1/db/auth/refresh-tokens/{token_id}/mark-used",
             correlation_id=correlation_id,
             json_body={"used_at_utc": used_at_utc.isoformat()},
             idempotent_override=True,
@@ -398,7 +423,7 @@ class HttpAuthRepository(AuthRepository):
         """Revoca toda la familia de tokens ante deteccion de reuso."""
         response = await self._client.request(
             "POST",
-            f"/api/v1/internal/db/auth/refresh-tokens/families/{token_family_id}/revoke",
+            f"/internal/v1/db/auth/refresh-tokens/revoke-family/{token_family_id}",
             correlation_id=correlation_id,
             json_body={"reason": reason},
             idempotent_override=True,
@@ -415,7 +440,7 @@ class HttpAuthRepository(AuthRepository):
         try:
             response = await self._client.request(
                 "GET",
-                "/api/v1/internal/db/health",
+                "/health/ready",
                 correlation_id=correlation_id,
             )
             return response.status_code == 200

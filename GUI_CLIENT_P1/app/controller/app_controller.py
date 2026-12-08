@@ -75,6 +75,7 @@ class AppController:
             SERVICE_NAME=self.settings.SERVICE_NAME,
             ENVIRONMENT=self.settings.ENVIRONMENT,
             GATEWAY_BASE_URL=gateway_base_url,
+            GATEWAY_WS_URL=None,
             ALLOW_INSECURE_LOCAL_HTTP=allow_insecure_local_http,
             TLS_CA_FILE=tls_ca_file,
             HTTP_TIMEOUT_SECONDS=self.settings.HTTP_TIMEOUT_SECONDS,

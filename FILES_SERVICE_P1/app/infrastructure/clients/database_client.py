@@ -49,8 +49,7 @@ class DatabaseServiceClient(BaseInternalHttpClient):
         """Consulta si existe bloqueo bidireccional entre dos usuarios."""
         _, data = await self.request_json(
             "GET",
-            "/internal/v1/db/blocks/check",
-            params={"user_a": sender_id, "user_b": recipient_id},
+            f"/internal/v1/db/blocks/check/{sender_id}/{recipient_id}",
             correlation_id=correlation_id,
             max_retries=1,
         )
