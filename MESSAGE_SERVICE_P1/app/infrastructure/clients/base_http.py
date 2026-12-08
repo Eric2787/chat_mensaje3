@@ -151,6 +151,12 @@ class BaseInternalHttpClient:
                 ) from exc
 
             if response.status_code >= 500:
+                err_payload = self._safe_parse_json(response)
+                err_obj = err_payload.get("error") if isinstance(err_payload.get("error"), dict) else {}
+                upstream_code = str(err_obj.get("code") or "")
+                upstream_msg = str(
+                    err_obj.get("message") or response.content.decode("utf-8", errors="replace")
+                )[:250]
                 log_structured_event(
                     level=logging.ERROR,
                     event_name="upstream_http_5xx",
@@ -163,6 +169,8 @@ class BaseInternalHttpClient:
                         "target_service": self._target_service_name,
                         "base_url": self._base_url,
                         "attempt": attempt + 1,
+                        "upstream_code": upstream_code,
+                        "upstream_detail": upstream_msg,
                     },
                 )
                 await self._circuit_breaker.record_failure()

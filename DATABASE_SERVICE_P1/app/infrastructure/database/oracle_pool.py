@@ -38,6 +38,7 @@ class OraclePoolManager:
             max=pool_max,
             increment=pool_increment,
             timeout=pool_timeout,
+            ping_interval=15,
         )
 
     @contextmanager

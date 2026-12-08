@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -9,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.domain.exceptions.db_exceptions import DatabaseDomainError
+from app.infrastructure.logging.logger import log_structured
 from app.utils.correlation import get_correlation_id, get_request_id
 from app.utils.metrics import metrics_registry
 
@@ -38,6 +40,20 @@ def register_exception_handlers(app: FastAPI) -> None:
         correlation_id = getattr(request.state, "correlation_id", get_correlation_id())
         request_id = getattr(request.state, "request_id", get_request_id())
         metrics_registry.inc("db_errors_total", {"code": exc.code})
+        if exc.status_code >= 500 and hasattr(request.app.state, "logger"):
+            log_structured(
+                request.app.state.logger,
+                logging.ERROR,
+                "db_backend_error",
+                correlation_id=correlation_id,
+                request_id=request_id,
+                method=request.method,
+                path=request.url.path,
+                status_code=exc.status_code,
+                result="FAILURE",
+                error_code=exc.code,
+                error_message=exc.message[:300],
+            )
         return JSONResponse(
             status_code=exc.status_code,
             content=build_error_payload(
@@ -103,6 +119,20 @@ def register_exception_handlers(app: FastAPI) -> None:
         correlation_id = getattr(request.state, "correlation_id", get_correlation_id())
         request_id = getattr(request.state, "request_id", get_request_id())
         metrics_registry.inc("db_errors_total", {"code": "INTERNAL_SERVER_ERROR"})
+        if hasattr(request.app.state, "logger"):
+            log_structured(
+                request.app.state.logger,
+                logging.ERROR,
+                "db_unhandled_exception",
+                correlation_id=correlation_id,
+                request_id=request_id,
+                method=request.method,
+                path=request.url.path,
+                status_code=500,
+                result="FAILURE",
+                exception_type=type(exc).__name__,
+                error_message=str(exc)[:300],
+            )
         return JSONResponse(
             status_code=500,
             content=build_error_payload(
